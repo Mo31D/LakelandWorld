@@ -19,3 +19,7 @@ Status definitions: **IMPLEMENTED AND VERIFIED** means exercised in this audit; 
 Consult [QA matrix](QA_TEST_MATRIX.md) before claiming a player-facing feature works. Source file names are starting points, not proof of complete behaviour.
 
 V76 appearance evidence covers the guide route in both cameras and the revised walker, dog, sheep and waterfowl rigs. See [visual comparisons and scope](evidence/2026-12-03/V76/README.md).
+
+## Lakeside Picnic retail pilot
+
+IMPLEMENTED AND VERIFIED in Chromium for shop entry, shelf browsing, session basket quantity changes, a single mint cone, mixed double cone and mixed triple tub. The authored assets, selected assortment and camera limitations are documented in the evidence. [Evidence and method](evidence/2026-12-03/retail/README.md).

@@ -58,3 +58,7 @@ Keep future entries scoped to the browser source. Link the tested source commit 
 ## Lakeside Picnic exterior ice-cream menu
 - Mounted a separate thin textured plaque on the existing white front wall to the right of the entry, along the authoring frame between the planters. The exterior GLB, door, and interior were not replaced.
 - Menu artwork derives from Mo's supplied 3 December storefront photo. The original photo is not in the repository; the WebP is the print-only texture. Its size and height are fitted to the game facade, not field measurements.
+
+## Lakeside Picnic retail update
+
+The indoor doorway now uses a captured Waterhead view and a close-focus lens. Pack fronts, shelf tickets, a compact shelf browser and a visible receiving hand retain the existing catalogue and basket. Local cottages and terraces now have footprint-bounded gables. [Evidence and method](evidence/2026-12-03/retail/README.md).

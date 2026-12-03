@@ -1,0 +1,23 @@
+# Lakeside Picnic retail and Waterhead visual audit
+
+3 December 2026. The standalone baseline was `d0384b0fe3cc706705d72b1b86594b81b7e15f10`. The integrated release was `af7d004fb7567b34bdea03a94af9c9e0ad458c9d`. Each pair compares the same scripted view across these two revisions in Chromium using SwiftShader. The main inspection viewport was 900 × 620 CSS pixels. Compositing only resized and labelled the original renders.
+
+| Matched view | What to inspect |
+| --- | --- |
+| [Door from the aisle](door.webp) | The standalone baseline already had a doorstep, pavement and simplified road preview. The update shows the actual waterfront captured from the exterior doorway when the player enters. Passing traffic and near-field parallax remain static indoors. |
+| [Customer near the front wall](wall-close.webp) | Near the right-hand door jamb. Both versions retain the standalone repository’s 0.07 m near plane, customer clearance and front-wall merchandise. |
+| [Counter](counter.webp) and [rear shelves](rear.webp) | Reusable shop tickets, atlas pack fronts and beverage silhouettes on the existing J9 layout. Prices and full product details are available in the shelf browser. |
+| [Desktop shelf](panel900.webp) and [phone shelf](panel390.webp) | Previously the dark central sheet occupied most of the desktop width. A 29 rem maximum and an undimmed background retain the sightline to the display. The same card docks to the safe area on phones. |
+| [Three-flavour tub](held.webp) | Mint Choc Chip, Double Jersey and Death by Chocolate. Two scoops fit across the tub with the third on top. The revised transfer ends at the standalone build’s existing camera-relative hand. |
+| [Waterhead roofscape](roofscape.webp) and [pedestrian](person.webp) | Procedural ridges and gables on mapped cottages and terraces, shared shaped clothing on passing walkers. |
+| [Exterior circuit](exterior.webp) | Four inspection views around the existing footprint, including its simpler rear elevation. |
+
+## Method and boundaries
+
+- During the original audit the ordinary public entry was exercised through Free Roam, world map, fast travel, an on-foot approach, the door marker, leave, re-entry, double cone purchase and carry outside. The comparative local run used the game's test doorway spawn. A browser-only inspection fixture set camera headings and aisle positions for reproducible views. The shelf, quantity, order, leave and entry actions used the game controls.
+- The local survey looked in four directions inside and around all four sides outside. It opened all six catalogue sections, added a product, resized to 390 × 844 and 1024 × 768, closed the catalogue, left and re-entered. The three-flavour tub reported authored geometry IDs `mint,jersey,choc`. The project mobile test covers an authored mint cone, basket increments and decrements with images blocked, seated consumption and return to walking.
+- All 154 distinct catalogue product URLs returned HTTP 200 on the official trading website. Each detail-page price matched the game's snapshot on the audit date. The shop can update these independently. Purchases in the game are virtual.
+- The J9 ZIP supplies the fixed fixtures, ceiling, slots, sample stock and apron. The two flavour kits are present. No independent floor-plan PNG or ten-image shop reference set was available in this checkout or the attached files. The existing approximately 4 m customer depth, fixture positions and exterior footprint were retained. The nine flavours in the physical J9 display remain selectable. The build validates all twelve supplied GLBs. No Highland cow SKU was identified in the catalogue.
+- Atlas fronts sample the existing catalogue at low resolution. The shop hosts the pack photographs. A bounded selection loads on shop entry and falls back to text tickets offline or on a reduced-data connection. The update adds no external service. The doorway panorama is captured once per visit into a 256 px cube map and released on exit.
+- From the same central aisle position looking at the fridges, the standalone baseline rendered 49 calls and 24,604 triangles, and the integrated release rendered 44 calls and 22,580 triangles. These figures cover one view. The panorama adds six offscreen face renders once per entry. Physical-device frame times and repeated-entry memory remain unmeasured.
+- Touch and viewport coverage used Chromium emulation. Playwright WebKit could not launch on the available Linux image because GTK 4 and other runtime libraries were missing. Exact fixture positions, unrestricted physical accessibility, a full physical-device endurance test and coverage of every possible flavour permutation remain open.

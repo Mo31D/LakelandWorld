@@ -1,6 +1,6 @@
 # Lakeland World documentation
 
-This index describes the browser project in `LakelandRush/`. The separate Unity project is outside its scope. Historical reports in the parent directory remain useful evidence but may describe older releases.
+This index describes the browser project in the root of Mo31D/LakelandWorld. The separate Unity project is outside its scope. Historical reports in the parent directory remain useful evidence but may describe older releases.
 
 - [Project master report](PROJECT_MASTER_REPORT.md): current product, architecture and continuation instructions.
 - [Issue register](ISSUE_REGISTER.md): reproducible findings and verification state.
@@ -11,6 +11,6 @@ This index describes the browser project in `LakelandRush/`. The separate Unity 
 - [Development changelog](DEVELOPMENT_CHANGELOG.md): source and release notes.
 - [Media readiness](MEDIA_READINESS.md): public safe assessment.
 
-For geographic claims use [GEOGRAPHIC_ACCURACY.md](../GEOGRAPHIC_ACCURACY.md), [DATA_SOURCES.md](../DATA_SOURCES.md), and [ASSET_LICENCES.md](../ASSET_LICENCES.md). For the asset pipeline and release workflow, see [README.md](../README.md) and `.github/workflows/lakeland-rush-pages.yml`.
+For geographic claims use [GEOGRAPHIC_ACCURACY.md](../GEOGRAPHIC_ACCURACY.md), [DATA_SOURCES.md](../DATA_SOURCES.md), and [ASSET_LICENCES.md](../ASSET_LICENCES.md). For the asset pipeline and release workflow, see [README.md](../README.md) and `.github/workflows/deploy-pages.yml`.
 
 After each significant release, update the affected feature status, issue verification, QA evidence, roadmap and release SHA here. Distinguish source inspection, automated tests, browser emulation and physical device tests.

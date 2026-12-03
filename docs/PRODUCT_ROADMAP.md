@@ -13,3 +13,7 @@ No dates or investment commitments are assumed. Order within each track depends 
 | Educational content | Pilot one sourced heritage or wildlife story | Subject expert and licences | Medium / medium | Expert review and distinction between simulation and factual content. |
 | Expansion and scalability | Prioritise next settlement after priority corridor quality gate | Performance and data pipeline | High / medium | Streamed region meets same quality and frame targets. |
 | Commercial readiness | Privacy, rights, accessibility and partnership plan | Specialist advice | High / high | Documented legal review, consent, support and payment design before transactions. |
+
+## Retail acceptance priorities
+
+Obtain owner-labelled interior views for the front returns and rear wall. Compare against the current fixture coordinates before any dimensional edits. Complete a physical iPhone and iPad run with three consecutive entries and virtual orders, recording frame time, memory and texture recovery. [Evidence and method](evidence/2026-12-03/retail/README.md).

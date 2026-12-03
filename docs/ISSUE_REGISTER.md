@@ -19,3 +19,11 @@ Statuses: open, implemented pending verification, verified, blocked. Severity: P
 | LW-011 | P2 | Follow a walking route from Waterhead to Lakeside Picnic and compare the guide and chase cameras. V75 shows a road-width strip, cracks at bends and an oversized start disc. | Independent world-space rectangles and a 4.8 m start marker grow across the view at close range. | Verified on public V76 (source `8ac1ec8`, generated assets `7ba7744`) by calculating the same 164 m route and pressing Follow. [Matched views](evidence/2026-12-03/V76/README.md). |
 
 Other visually approximate geography and untested mechanics are tracked as limitations, not closed defects. Add a new ID with reproducible steps, screenshot or test evidence, root cause, fix SHA and verification before treating a new issue as resolved.
+
+## Lakeside Picnic retail audit
+
+| ID | Severity and reproduction | Cause and correction | Verification |
+| --- | --- | --- | --- |
+| LW-012 | P1. Enter the shop and turn back towards the door. Approach the wall beside the glass. | The inherited standalone build used a procedural road preview. Capture the real exterior once and retain the standalone build’s indoor clipping distance, clearance and near-field threshold. | [Door and front wall views](evidence/2026-12-03/retail/README.md) |
+| LW-013 | P2. Order a triple tub and inspect it after handover. | The existing grip and overlay remained separate from the vendor transfer endpoint. Retained the overlay, matched its handover position and added tub-specific stacking. | [Three-flavour result](evidence/2026-12-03/retail/held.webp) |
+| LW-014 | P2. Open the shelf on desktop and compare how much of the shop remains visible. | The dark shared modal expanded to 48 rem and dimmed the world. A smaller right-hand shelf ticket leaves the display visible. | [Desktop and phone views](evidence/2026-12-03/retail/README.md) |

@@ -2,7 +2,9 @@
 
 Audit started 2 December 2026 from `main` at `c6a2e7f58bc83f6836fe0abf38fb78b2b6f2e82d` (V71). V72 source is `4d78755318139f9bfbd12e4c38479d6cb23760ff`, with Pages generated commit `2a4a9c706b84ec74f094aa5f3988976428977587`. V73 source is `48f53c372e326dbbde9c0b6f0fcd82daea69cdd3`, with Pages generated commit `da0460815848268b9337cbfb846e2f140615b7e2`. V74 source is `1aa3e9130b398080c2dae269c53c808a2864bb62`, with Pages generated commit `e1dae49a9286a33b30694a8a1915f1c2e680ed94`. This report concerns the React, TypeScript, Three.js and Vite browser product, technically named LakelandRush. It does not describe or govern the independent Unity track.
 
-**V76 is live as of 3 December 2026.** The public build entered Windermere Free Roam, calculated a 164 m walking route to Lakeside Picnic and returned to play through Follow. The revised hiker and wildlife models use original geometry. [Visual comparisons, release checks and performance measurements](evidence/2026-12-03/V76/README.md).
+**Retail update, 3 December 2026.** Later releases added the owner-supplied J9 interior, virtual basket and authored flavour models. The [retail audit and comparisons](evidence/2026-12-03/retail/README.md) cover the doorway, display, handover, housing and pedestrian changes.
+
+**Earlier V76 release.** The public build entered Windermere Free Roam, calculated a 164 m walking route to Lakeside Picnic and returned to play through Follow. The revised hiker and wildlife models use original geometry. [Visual comparisons, release checks and performance measurements](evidence/2026-12-03/V76/README.md).
 
 **V75 startup and recovery, 2 December 2026.** The [source](https://github.com/Mo31D/Elasrag/commit/578ef4063d999846078b66aba7aeabc7631abfae) and [generated Pages files](https://github.com/Mo31D/Elasrag/commit/1c432d4256fc18d9612a94e9a0e0653f00ff9486) were deployed. Ordinary Free Roam and joystick movement were exercised on the public URL, as was recovery from a failed entry download. See [startup evidence and limitations](evidence/2026-12-02/LW-010/README.md).
 
@@ -20,9 +22,9 @@ Mapped footprints, roads and shoreline data come from documented sources includi
 
 ## Building and releasing
 
-Use Node 24 and Bun 1.4.5. Run `bun install --frozen-lockfile`, `npm run lint`, `node --import tsx --test src/{geo,game}/*.test.ts`, and `npm run build -- --base=/LakelandRush/`. Run the browser regression in `scripts/mobile-smoke.mjs` as configured in the Pages workflow. For local play use `npm run dev`, then choose Windermere Free Roam. Software WebGL may be needed on virtualised Chromium. A browser without a WebGL context cannot play the game.
+Use Node 24 and Bun 1.4.5. Run `bun install --frozen-lockfile`, `npm run lint`, `node --import tsx --test src/{geo,game}/*.test.ts`, and `npm run build -- --base=/`. Run the browser regression in `scripts/mobile-smoke.mjs` as configured in the Pages workflow. For local play use `npm run dev`, then choose Windermere Free Roam. Software WebGL may be needed on virtualised Chromium. A browser without a WebGL context cannot play the game.
 
-The Pages workflow builds and tests source pushes to `main`, then stages only generated `LakelandRush/index.html`, `assets/`, and `regions/`. Do not edit those generated files manually. A passing source commit alone is not proof of production release: check the workflow, generated commit and live URL separately.
+The standalone Pages workflow builds and tests main and uploads dist as a Pages artifact for https://lakelandworld.com/. Do not edit those generated files manually. A passing source commit alone is not proof of production release: check the workflow, generated commit and live URL separately.
 
 ## Current priorities
 
