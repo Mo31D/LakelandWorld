@@ -148,8 +148,12 @@ try{
    for(let i=0;i<2;i++){
      await page.mouse.move(120,310);await page.mouse.down();await page.mouse.move(270,310,{steps:5});await page.mouse.up();
    }
+   // Product browsing must remain available even when no shelf anchor is in the camera frustum.
    const shelfMarker=page.getByTestId('picnic-shelf-marker');
    await shelfMarker.waitFor({timeout:25000});
+   assert.equal(await shelfMarker.count(),1,'exactly one product browse action inside the shop');
+   assert.ok(['spatial','catalogue'].includes(await shelfMarker.getAttribute('data-browse-mode')));
+   console.log('PICNIC_BROWSE_MODE',await shelfMarker.getAttribute('data-browse-mode'));
    // The browse experience must work even if the shop's image CDN is unavailable.
    await page.route('https://www.lakesidepicnic.co.uk/**/*.webp',r=>r.abort());
    await shelfMarker.tap();

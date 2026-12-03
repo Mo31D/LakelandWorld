@@ -265,7 +265,7 @@ export default function App() {
     engineRef.current?.setBusinessPanel(false);setShowPicnicShelf(null);
     requestAnimationFrame(()=>document.querySelector<HTMLButtonElement>('[data-testid="picnic-shelf-marker"]')?.focus());
   },[]);
-  const openPicnicShelf=()=>{if(!hud.picnicShelf)return;engineRef.current?.setBusinessPanel(true);setShowPicnicShelf(hud.picnicShelf.section??'mint');};
+  const openPicnicShelf=()=>{if(!hud.picnicIndoor||hud.leisureMode)return;engineRef.current?.setBusinessPanel(true);setShowPicnicShelf(hud.picnicShelf?.section??'mint');};
   const openIceMenu=()=>{engineRef.current?.setBusinessPanel(true);setShowPicnicShelf('ice');};
   const confirmIce=(order:IceOrder)=>{const engine=engineRef.current;if(!engine)return;engine.setBusinessPanel(false);if(engine.orderIceCream(order))setShowPicnicShelf(null);else engine.setBusinessPanel(true);};
   const closeBusiness=useCallback(()=>{engineRef.current?.setBusinessPanel(false);setBusiness(null);},[]);
