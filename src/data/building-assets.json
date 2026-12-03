@@ -125,25 +125,25 @@
     "buildingId": 389884072,
     "osmType": "way",
     "name": "Bridge House",
-    "assetUrl": "regions/windermere/assets/bridge-house.glb",
+    "assetUrl": "regions/windermere/assets/bridge-house-v2.glb",
     "positionSource": "OSM footprint and EA composite DTM",
-    "orientationSource": "Mapped bridge axis over Stock Beck",
+    "orientationSource": "Mapped long footprint edge; stair entrance faces the eastern approach from Rydal Road.",
     "groundElevationM": null,
-    "roofCrestAboveLocalBaseM": 5.66,
-    "heightSource": "Proportions estimated from Geograph photograph",
+    "roofCrestAboveLocalBaseM": 5.72,
+    "heightSource": "Owner-supplied Bridge House V2 GLB; authored scale retained, not independently surveyed.",
     "floorCount": 2,
     "roofForm": "Slated gable with chimney",
     "wallMaterial": "Lakeland rubble slate",
-    "facade": "Stone arch, recessed windows and stone stairs",
+    "facade": "Owner-supplied textured Bridge House V2 with integral stone arch, steps and planting; optional parapets excluded to preserve mapped surroundings.",
     "frontage": null,
     "referenceIds": [
       "geograph-1733267"
     ],
     "verification": "verified_geo_approx",
     "lod": [
-      "bridge-house.glb"
+      "bridge-house-v2.glb"
     ],
-    "collision": "Existing geographic footprint"
+    "collision": "Transformed house footprint and model roof; bridge and stair surfaces sampled separately. Closed interior."
   },
   {
     "buildingId": 423190096,

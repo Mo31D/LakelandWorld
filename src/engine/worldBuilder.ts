@@ -794,6 +794,7 @@ export function buildChunkGroup(
     const localFrontage=street?buildBlackSheepStreetFacade(visualBuilding,surfaceGround,built.bounds.topY,materials.stoneWall,materials.slateRoof):library?buildLibraryFacade(visualBuilding,surfaceGround,built.bounds.topY,materials.slateRoof):apartments?buildCorridorApartments(visualBuilding,surfaceGround,built.bounds.topY):hayes?buildHayesFacade(visualBuilding,surfaceGround,built.bounds.topY):null;
     if(localFrontage){group.add(localFrontage.group);customBuildings.push(localFrontage);customIds.add(b.id);}
     let roofAt:SolidCollider['roofAt'];
+    let bridgeHouseCollider:SolidCollider|undefined;
     if(coffee){
       group.add(coffee.group);customBuildings.push(coffee);customIds.add(b.id);roofAt=roofFromModel(coffee.group);
       built.wallGeo.dispose();built.roofGeo.dispose();built.windowGeo.dispose();
@@ -803,6 +804,22 @@ export function buildChunkGroup(
       const ground = authoredGround == null ? sampleTerrainHeight(terrain, b.cx, b.cz)
         : authoredGround - (terrain?.lakeDatumM ?? 39);
       model.position.set(b.cx, Math.max(.45, b.id===BRIDGE_HOUSE_ID&&localStream?.points.length?localStream.bridgeBase():ground), b.cz);
+      const bridgeHouse=b.id===BRIDGE_HOUSE_ID?model.getObjectByName('Bridge_House'):undefined;
+      if(bridgeHouse){
+        // V2 is authored in metres, with the entrance towards local -Z.
+        // Align its long axis to the mapped footprint and face the east approach.
+        model.rotation.y=-Math.PI/2+Math.atan2(1.5,4.5);
+        // The terrain and mapped walls already define the surrounding banks.
+        model.getObjectByName('Optional_Parapets')?.removeFromParent();
+        model.updateMatrixWorld(true);
+        const outline:[number,number][]=([[-1.83,-1.99],[1.83,-1.99],[1.83,2.03],[-1.83,2.03]] as [number,number][]).map(([x,z])=>{
+          const p=model.localToWorld(new THREE.Vector3(x,0,z));return [p.x,p.z] as [number,number];
+        });
+        bridgeHouseCollider={minX:Math.min(...outline.map(p=>p[0])),maxX:Math.max(...outline.map(p=>p[0])),minZ:Math.min(...outline.map(p=>p[1])),maxZ:Math.max(...outline.map(p=>p[1])),outline,topY:new THREE.Box3().setFromObject(bridgeHouse).max.y,roofAt:roofFromModel(bridgeHouse),isRoof:true};
+        for(const name of ['Bridge_and_Stock_Beck_Arch','Bridge_House_Steps']){
+          const part=model.getObjectByName(name);if(part){const sample=roofFromModel(part);if(sample)surfaceSamplers.push(sample);}
+        }
+      }
       model.traverse(object => {
         if (object instanceof THREE.Mesh) {
           object.castShadow = true;
@@ -811,7 +828,7 @@ export function buildChunkGroup(
       });
       group.add(model);
       if(b.id===256765270){picnic=createPicnicShop(model,b,model.position.y);group.add(picnic.group);seats.push(...picnic.seats);}
-      roofAt=roofFromModel(model);
+      roofAt=bridgeHouseCollider?.roofAt??roofFromModel(model);
       built.wallGeo.dispose();
       built.roofGeo.dispose();
       built.windowGeo.dispose();
@@ -834,7 +851,8 @@ export function buildChunkGroup(
       else if(plan){facadePlans.set(b.id,plan);built.windowGeo.dispose();}
       else windows.push(built.windowGeo);
     }
-    if (b.id !== 658735202 || !asset) colliders.push({ ...built.bounds, ...(b.id===BRIDGE_HOUSE_ID&&asset&&localStream?.points.length?{topY:localStream.bridgeBase()+6.26}:{}), ...(coffee&&b.id===PET_SHOP_ID?{topY:new THREE.Box3().setFromObject(coffee.group).max.y}:{}), roofAt, isRoof:true, outline: b.pts.map(([x, z]) => [x + b.cx, z + b.cz]) });
+    if(bridgeHouseCollider)colliders.push(bridgeHouseCollider);
+    else if (b.id !== 658735202 || !asset) colliders.push({ ...built.bounds, ...(b.id===BRIDGE_HOUSE_ID&&asset&&localStream?.points.length?{topY:localStream.bridgeBase()+6.26}:{}), ...(coffee&&b.id===PET_SHOP_ID?{topY:new THREE.Box3().setFromObject(coffee.group).max.y}:{}), roofAt, isRoof:true, outline: b.pts.map(([x, z]) => [x + b.cx, z + b.cz]) });
   }
 
   // Seats are physical furniture during free movement; the scripted sit animation
