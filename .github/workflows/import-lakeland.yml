@@ -1,0 +1,27 @@
+name: Import Lakeland World snapshot
+on:
+  push:
+    paths:
+      - '.github/workflows/import-lakeland.yml'
+permissions:
+  contents: write
+jobs:
+  import:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Copy verified source tree to repository root
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name "Lakeland World Migration"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git fetch --no-tags --depth=1 https://github.com/Mo31D/Elasrag.git bab1fdfc8c08bebde89c707aa55cb850111ce41c
+          source_tree="$(git rev-parse FETCH_HEAD:LakelandRush)"
+          test "$source_tree" = "d665396c225e1be944ae3c2f8dde39466d7cae0a"
+          git read-tree --reset -u "$source_tree"
+          test "$(git write-tree)" = "$source_tree"
+          git commit -m "Import complete LakelandRush snapshot from Elasrag at bab1fdf"
+          test "$(git rev-parse HEAD^{tree})" = "$source_tree"
+          git push origin HEAD:refs/heads/main
