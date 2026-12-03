@@ -40,3 +40,37 @@
 body[data-state='playing'] [data-testid='game-canvas-mount'],
 body[data-state='playing'] [data-testid='explore-hud-v5'] {touch-action:none;}
 body:not([data-state='playing']) button {touch-action:manipulation;}
+
+/* A shelf ticket shares the colour of the shop joinery. Keep the scene visible. */
+.retail-sheet {
+  --ink: #193d35;
+  position: fixed;
+  inset: auto max(.55rem, env(safe-area-inset-right)) max(.55rem, env(safe-area-inset-bottom)) auto;
+  width: min(29rem, calc(100vw - 1.1rem));
+  max-height: min(76dvh, 34rem);
+  overflow: auto;
+  overscroll-behavior: contain;
+  margin: 0;
+  padding: .8rem;
+  border: 1px solid #c1c7b7;
+  border-top: 3px solid #426954;
+  border-radius: .95rem;
+  background: #f7f5ec;
+  color: var(--ink);
+  box-shadow: 0 6px 28px #16261e52;
+  touch-action: pan-x pan-y;
+}
+.retail-sheet::backdrop { background: transparent; }
+.retail-sheet header h2 { font-family: Georgia, serif; font-size: 1.22rem; }
+.retail-sheet button { border-color: #bcc9ba; }
+.retail-sheet button[aria-pressed="true"], .retail-sheet footer button:last-child {
+  background-color: #245447; color: white; border-color: #245447;
+}
+.retail-sheet :is(.text-teal-200,.text-slate-200,.text-slate-300) { color: #38584c; }
+.retail-sheet [data-testid="picnic-pack-fallback"] {background: #e7e4d5; color: #32463b;}
+.retail-sheet :focus-visible { outline: 2px solid #946332; outline-offset: -2px; }
+.retail-sheet footer { border-top: 1px solid #cbd1c4; padding-top: .55rem; }
+.retail-sheet footer button:disabled { opacity: .45; }
+@media(max-height:480px) {
+  .retail-sheet {max-height: calc(100dvh - 1rem);}
+}

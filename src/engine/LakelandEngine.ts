@@ -1269,6 +1269,16 @@ export class LakelandEngine {
     this.onWindowBlur();this.setCallout('Entering Lakeside Picnic…');this.pushHudSnapshot();
     void createLakesidePicnicInterior(this.scene.environment,this.textures.contactShadowMap,controller.signal).then(room=>{
       if(controller.signal.aborted||this.disposed||this.contextLost||this.picnicLoading!==controller||this.gameState!=='playing'){room.dispose();return;}
+      const exterior=this.loadedChunks.get('0_-1')?.picnic;
+      if(exterior){
+        const {frame,base}=exterior;
+        const point=frame.at(frame.width/2,-.45);
+        const visible=this.runner.root.visible;
+        this.runner.root.visible=false;
+        try{room.captureDoorView(this.renderer,this.scene,point.x,base+1.64,point.z,frame.yaw);}
+        catch(error){room.dispose();throw error;}
+        finally{this.runner.root.visible=visible;}
+      }
       this.shop=room;this.picnicRoom=room;this.shopKind='lakeside-picnic';this.inShop=true;this.picnicCameraNear=this.camera.near;this.camera.near=PICNIC_NEAR_CLIP;this.camera.updateProjectionMatrix();this.updateTextureQuality(room.scene);
       if(buying||this.iceRemaining>0)room.setIceOrder(this.iceOrder);
       this.shopPosition.set(PICNIC_ENTRY[0],1.64,PICNIC_ENTRY[1]);
@@ -2007,7 +2017,7 @@ export class LakelandEngine {
     this.shopPosition.set(pose.x,1.64,pose.z);
     this.camera.position.copy(this.shopPosition);
     this.camera.lookAt(pose.lookX,pose.lookY,pose.lookZ);
-    room.update(dt,this.elapsedTime,pose.x,pose.z,pose.serve,pose.transfer);
+    room.update(dt,this.elapsedTime,pose.x,pose.z,pose.serve,pose.transfer,this.camera);
     room.holdIce(this.camera,p.received?1:0);
     this.hudThrottleTimer+=dt;if(this.hudThrottleTimer>=.08){this.hudThrottleTimer=0;this.pushHudSnapshot();}
     if(pose.done)this.finishPurchase();

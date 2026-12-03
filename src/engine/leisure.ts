@@ -43,8 +43,11 @@ export function createIceCream(initial:IceOrder=DEFAULT_ICE){
    if(authoredCone)authoredCone.visible=order.vessel==='cone';
    for(let i=0;i<3;i++){const m=scoops[i],stack=(i===0?n-1:i-1);
     m.visible=i<n&&!real;m.scale.setScalar(fraction);
-    const center=real?(order.vessel==='cone'?.110+.022*fraction:.095+.037*fraction):.095+.037*fraction;
-    m.position.y=center+stack*(real?.060:.087)*fraction;
+    const tub=order.vessel==='tub';
+    const center=real&&tub?.077+.018*fraction:real?(order.vessel==='cone'?.110+.022*fraction:.095+.037*fraction):.095+.037*fraction;
+    const tier=tub&&n===3?(i===0?1:0):stack;
+    m.position.y=center+tier*(real?.047:.077)*fraction;
+    m.position.x=tub&&n===3&&i>0?(i===1?-.023:.023)*fraction:0;
     const g=authoredScoops[i];if(g){g.position.copy(m.position);g.scale.setScalar(fraction);}
    }
  }

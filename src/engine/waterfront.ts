@@ -175,6 +175,8 @@ export function buildWaterfrontDetails(ground: Ground, inLake: (x: number, z: nu
     } else {
       const height = 6.5 + (object.id % 5) * .67;
       bar(new THREE.Vector3(x, y, z), new THREE.Vector3(x + .23, y + height * .73, z), .18, bark);
+      const spread=.81+(object.id%11)*.047;
+      const lean=Math.sin(object.id)*height*.075;
       for (let j = 0; j < 13; j++) {
         const angle = j * 2.4 + object.id % 7;
         const size = height * (.155 + (j % 4) * .016);
@@ -186,9 +188,9 @@ export function buildWaterfrontDetails(ground: Ground, inLake: (x: number, z: nu
           verts.setXYZ(v, px*k, py*k, pz*k);
         }
         crown.computeVertexNormals();
-        crown.scale(1.23, .82 + (j % 2) * .15, 1);
-        crown.translate(x + Math.cos(angle) * size * 1.4, y + height - (j % 4) * height * .095,
-          z + Math.sin(angle) * size * 1.3);
+        crown.scale(1.23*spread, (.82 + (j % 2) * .15)/spread, spread);
+        crown.translate(x + lean + Math.cos(angle) * size * 1.4*spread, y + height - (j % 4) * height * .095,
+          z + Math.sin(angle) * size * 1.3*spread);
         batch(crown, canopy);
       }
     }

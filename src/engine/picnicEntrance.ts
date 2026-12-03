@@ -55,7 +55,7 @@ export function createPicnicDoorstep(){
  const g=new THREE.Group();g.name='Picnic doorstep and road preview';
  const boxGeo=new THREE.BoxGeometry(1,1,1);
  const mat=(color:number)=>new THREE.MeshStandardMaterial({color,roughness:.93});
- const paving=mat(0x9e9a8b),joins=mat(0x898575),steps=mat(0xb2ac9a),asphalt=mat(0x555a58),farFootway=mat(0x928e7e),grass=mat(0x7a8667),lake=mat(0x687f80),line=mat(0xb2a164),rubber=mat(0x333831);
+ const paving=mat(0x9e9a8b),joins=mat(0x898575),steps=mat(0xb2ac9a),rubber=mat(0x434440);
  const box=(x:number,y:number,z:number,w:number,h:number,d:number,m:THREE.Material)=>{
   const o=new THREE.Mesh(boxGeo,m);o.position.set(x,y,z);o.scale.set(w,h,d);g.add(o);return o;
  };
@@ -63,13 +63,8 @@ export function createPicnicDoorstep(){
  for(const z of [.68,1.50,2.30])box(0,-.008,z,18,.003,.015,joins);
  for(let x=-8;x<=8;x+=.82)box(x,-.008,1.2,.014,.003,2.40,joins);
  box(0,-.030,2.49,18,.16,.17,steps);
- box(0,-.143,5.38,23,.13,5.68,asphalt);
- for(const z of [2.91,3.11])box(0,-.075,z,22,.007,.075,line);
- box(0,-.084,8.9,23,.10,1.3,farFootway);
- box(0,-.14,13.7,35,.12,8.33,grass);
- box(0,-.22,28,55,.12,20,lake);
  box(0,.008,-.40,1.49,.016,.47,rubber);
- // Keep the near doorway legible in the absence of the outside terrain.
+ // The physical doorstep provides near-field parallax against the captured waterfront.
  for(const x of [-3.1,3.1]){
   box(x,.027,.69,1.65,.046,.57,steps);
  }

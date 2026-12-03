@@ -118,7 +118,11 @@ export function createRunnerModel(contactShadowMap: THREE.Texture): RunnerRig {
   const facePoints=face.geometry.attributes.position;
   for(let i=0;i<facePoints.count;i++){
     const y=facePoints.getY(i);
-    facePoints.setZ(i,facePoints.getZ(i)-.030*(1-THREE.MathUtils.smoothstep(y,-.125,-.030)));
+    const x=facePoints.getX(i),z=facePoints.getZ(i);
+    const cheek=Math.exp(-((Math.abs(x)-.064)**2/.00055+(y+.013)**2/.00078));
+    const socket=Math.exp(-((Math.abs(x)-.047)**2/.00032+(y-.022)**2/.00023));
+    const front=THREE.MathUtils.smoothstep(-z,.033,.088);
+    facePoints.setZ(i,z+front*(socket*.009-cheek*.012)-.030*(1-THREE.MathUtils.smoothstep(y,-.125,-.030)));
   }
   face.geometry.computeVertexNormals();
   const bridge=ell(headGroup,skin,0,.001,-.105,.018,.039,.018);

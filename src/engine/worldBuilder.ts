@@ -1,3 +1,4 @@
+import {cottageRoof} from './cottageRoof';
 import * as THREE from 'three';
 import { stockGhyllProfile, BRIDGE_HOUSE_ID } from '../geo/stockGhyll';
 import { buildStockGhyll } from './stockGhyll';
@@ -639,7 +640,7 @@ function buildLakelandBuildingGeometries(
 
   const foundationDepth = Math.max(2.2,baseTerrainY-grades.low+.6);
   const wallH = Math.max(3.4, b.h - 1.6);
-  const wallGeo = new THREE.ExtrudeGeometry(shape, {
+  let wallGeo:THREE.BufferGeometry = new THREE.ExtrudeGeometry(shape, {
     depth: wallH + foundationDepth,
     bevelEnabled: false,
   });
@@ -652,7 +653,22 @@ function buildLakelandBuildingGeometries(
   const roofH = b.kind === 'historic' ? 3.2 : 1.95;
 
   let roofPrism: THREE.BufferGeometry;
-  if (!convexFootprint(b.pts)) {
+  const house=['cottage','stone_terrace'].includes(b.kind);
+  let chimneyY=baseTerrainY+wallH+roofH*.65;
+  let chimneyX=Math.cos(yaw)*spanX*.22,chimneyZ=-Math.sin(yaw)*spanX*.22;
+  if(house){
+    const pitched=cottageRoof(b.pts,b.cx,b.cz,baseTerrainY+wallH,yaw);
+    roofPrism=pitched.roof;
+    const fullWall=mergeGeometries([wallGeo,pitched.gables],false)!;
+    wallGeo.dispose();pitched.gables.dispose();wallGeo=fullWall;
+    // Use the centre of a real roof triangle, even on L-shaped plans.
+    const v=roofPrism.getAttribute('position');
+    if(v.count>=3){
+      chimneyX=(v.getX(0)+v.getX(1)+v.getX(2))/3-b.cx;
+      chimneyZ=(v.getZ(0)+v.getZ(1)+v.getZ(2))/3-b.cz;
+      chimneyY=pitched.height([chimneyX,chimneyZ])+.40;
+    }
+  }else if (!convexFootprint(b.pts)) {
     // Complex/concave footprints: flat cap inside the exact polygon, never span a street.
     roofPrism = new THREE.ExtrudeGeometry(shape, { depth: 0.2, bevelEnabled: false });
     roofPrism.rotateX(-Math.PI / 2);
@@ -671,9 +687,7 @@ function buildLakelandBuildingGeometries(
 
   const chimney = new THREE.BoxGeometry(0.68, 1.35, 0.68);
   chimney.translate(
-    b.cx + Math.cos(yaw) * (spanX * 0.22),
-    baseTerrainY + wallH + roofH * 0.65,
-    b.cz - Math.sin(yaw) * (spanX * 0.22),
+    b.cx+chimneyX,chimneyY,b.cz+chimneyZ,
   );
 
   // Sparse generic glazing follows the footprint, without changing authored facades.
@@ -1213,7 +1227,8 @@ export function buildChunkGroup(
     conifers.forEach((tp, idx) => {
       dummy.position.set(tp.x, tp.y, tp.z);
       dummy.rotation.set(0, tp.tint * Math.PI * 2, 0);
-      dummy.scale.setScalar(tp.s);
+      const spread=.82+.39*Math.abs(Math.sin(tp.x*.85+tp.z*.47));
+      dummy.scale.set(tp.s*spread,tp.s*(1.9-spread),tp.s*(.81+spread*.19));
       dummy.updateMatrix();
       trunks.setMatrixAt(idx, dummy.matrix);
       crowns.setMatrixAt(idx, dummy.matrix);
@@ -1251,7 +1266,8 @@ export function buildChunkGroup(
     broadleafs.forEach((tp, idx) => {
       dummy.position.set(tp.x, tp.y, tp.z);
       dummy.rotation.set(0, tp.tint * Math.PI * 2, 0);
-      dummy.scale.setScalar(tp.s);
+      const spread=.82+.39*Math.abs(Math.sin(tp.x*.85+tp.z*.47));
+      dummy.scale.set(tp.s*spread,tp.s*(1.9-spread),tp.s*(.81+spread*.19));
       dummy.updateMatrix();
       trunks.setMatrixAt(idx, dummy.matrix);
       crowns.setMatrixAt(idx, dummy.matrix);

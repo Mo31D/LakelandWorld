@@ -17,6 +17,9 @@ export class PedestrianWorld{
  private people:Person[]=[];private geos=new Set<THREE.BufferGeometry>();private mats=new Set<THREE.Material>();private materialCache=new Map<number,THREE.MeshStandardMaterial>();private time=0;
  private boxGeo=new THREE.BoxGeometry(1,1,1);private sphereGeo=new THREE.SphereGeometry(1,10,7);
  // All dogs share the same coat and limb geometry, including during possession.
+ private coatGeo=new THREE.LatheGeometry([[.19,.75],[.207,.77],[.18,.96],[.20,1.17],[.225,1.27],[.187,1.32],[.09,1.37]].map(([r,y])=>new THREE.Vector2(r,y)),12).scale(1,1,.76);
+ private sleeveGeo=new THREE.LatheGeometry([[.058,-.414],[.065,-.395],[.064,-.30],[.079,-.20],[.075,-.12],[.087,-.038],[.067,.022],[.026,.043]].map(([r,y])=>new THREE.Vector2(r,y)),10);
+ private trouserGeo=new THREE.LatheGeometry([[.075,-.65],[.081,-.61],[.078,-.49],[.089,-.35],[.093,-.29],[.102,-.18],[.104,-.03],[.08,.03]].map(([r,y])=>new THREE.Vector2(r,y)),10).scale(1,1,1.12);
  private dogBody=sectionSurface([[-.41,.51,.044,.061],[-.34,.49,.135,.18],[-.23,.43,.171,.211],
    [-.06,.426,.182,.19],[.12,.459,.143,.149],[.27,.444,.162,.168],[.40,.454,.091,.125],[.44,.46,.009,.025]],16);
  private dogHarness=sectionSurface([[-.112,.425,.184,.196],[-.076,.426,.186,.195]],16);
@@ -35,7 +38,7 @@ export class PedestrianWorld{
  private dogLegs=[this.dogLeg(false),this.dogLeg(true)];
  constructor(private scene:THREE.Scene,private ground:(x:number,z:number)=>number,private clear:Clear,private dogClear:Clear=clear){
   this.attendant=new BoatAttendant(scene,ground,clear);
-  for(const geometry of [this.boxGeo,this.sphereGeo,this.dogBody,this.dogHarness,this.dogHead,this.dogTail,...this.dogLegs])this.geos.add(geometry);
+  for(const geometry of [this.boxGeo,this.sphereGeo,this.coatGeo,this.sleeveGeo,this.trouserGeo,this.dogBody,this.dogHarness,this.dogHead,this.dogTail,...this.dogLegs])this.geos.add(geometry);
   const shore=realm.sidewalk.filter(p=>p.id===121559793||p.id===339185882||p.id===1567958533||p.id===1567958538);
   const specs=[...shore.map((p,i)=>({p,n:i===0?8:i===1?3:2})),...town.map(p=>({p,n:2}))];
   let i=0;
@@ -44,12 +47,12 @@ export class PedestrianWorld{
     const root=new THREE.Group(),head=new THREE.Group(),arms:THREE.Group[]=[],legs:THREE.Group[]=[];
     const coat=colours[i%colours.length],pants=[0x303b43,0x434d59,0x766853][i%3],face=skin[i%skin.length],hair=[0x49392d,0x282525,0x9b835f,0x76716e][i%4];
     const height=[1.0,.94,1.07,.90,1.02][i%5];root.scale.setScalar(height);
-    this.mesh(root,false,coat,0,1.04,0,.44,.58,.29);this.mesh(root,true,coat,0,1.29,0,.24,.13,.16);
+    root.add(new THREE.Mesh(this.coatGeo,this.material(coat)));this.mesh(root,true,face,0,1.38,0,.079,.105,.073);
     head.position.y=1.45;root.add(head);this.mesh(head,true,face,0,.06,0,.137,.17,.13);this.mesh(head,true,hair,0,.155,.025,.14,.10,.13);for(const side of [-1,1]){this.mesh(head,true,face,side*.132,.06,.003,.022,.037,.023);this.mesh(head,true,0x39302d,side*.046,.083,-.116,.014,.009,.008);}this.mesh(head,true,face,0,.051,-.134,.022,.028,.025);this.mesh(head,true,0x925f50,0,.008,-.118,.036,.007,.008);
     if(i%4===0)this.mesh(head,true,hair,0,.035,.115,.115,.19,.08);
     if(i%5===0){this.mesh(head,true,coat,0,.185,0,.15,.085,.15);this.mesh(head,false,coat,0,.175,-.135,.22,.03,.15);}
-    for(const side of [-1,1]){const arm=new THREE.Group();arm.position.set(side*.245,1.27,0);root.add(arm);this.mesh(arm,false,coat,0,-.205,0,.145,.40,.17);this.mesh(arm,true,face,0,-.455,0,.065,.08,.065);arms.push(arm);
-     const leg=new THREE.Group();leg.position.set(side*.115,.76,0);root.add(leg);this.mesh(leg,false,pants,0,-.33,0,.17,.66,.20);this.mesh(leg,false,0x302c27,0,-.685,-.065,.19,.13,.30);legs.push(leg);}
+    for(const side of [-1,1]){const arm=new THREE.Group();arm.position.set(side*.203,1.27,0);root.add(arm);arm.add(new THREE.Mesh(this.sleeveGeo,this.material(coat)));this.mesh(arm,true,face,0,-.455,0,.065,.08,.065);arms.push(arm);
+     const leg=new THREE.Group();leg.position.set(side*.115,.76,0);root.add(leg);leg.add(new THREE.Mesh(this.trouserGeo,this.material(pants)));this.mesh(leg,true,0x39332c,0,-.677,-.047,.091,.077,.154);legs.push(leg);}
     if(i%3===0){this.mesh(root,false,0x48534d,0,1.08,.22,.34,.44,.20);this.mesh(root,false,0xa8a28d,0,1.26,.32,.27,.06,.04);}
     if(i%6===2)this.mesh(root,false,0x967252,.34,.68,.01,.23,.29,.19);
     this.scene.add(root);root.position.set(s.x,Math.max(.45,this.ground(s.x,s.z)),s.z);root.visible=false;

@@ -88,14 +88,25 @@ export async function createLakesidePicnicInterior(environment:THREE.Texture|nul
     }
     box(0,.024,PICNIC_FRONT_Z,PICNIC_DOOR_WIDTH,.048,.16,green);
     scene.add(createPicnicDoorstep());
+    const panorama=new THREE.WebGLCubeRenderTarget(256,{generateMipmaps:false});
+    iceCleanup.push(()=>panorama.dispose());
+    const gripPosition=(camera:THREE.PerspectiveCamera,target:THREE.Vector3)=>{
+      camera.updateMatrixWorld(true);
+      return target.set(Math.min(.34,.28*camera.aspect+.026),-.36,-.78).applyMatrix4(camera.matrixWorld);
+    };
     scene.add(new THREE.HemisphereLight(0xfff4e5,0x726c62,2.1));
     const key=new THREE.DirectionalLight(0xfff1df,2.0);key.position.set(1,5,2);scene.add(key);
     const fill=new THREE.DirectionalLight(0xffe6cc,.72);fill.position.set(-2.8,3,-2);scene.add(fill);
-    return {scene,available:picnicWalkable,dispose,setIceOrder(order:IceOrder){cone.setOrder(order,true);held.setOrder(order,true);},clearIceOrder(){cone.setOrder(DEFAULT_ICE);held.setOrder(DEFAULT_ICE);},get authoredFlavours(){return String(cone.root.userData.authoredFlavours??'');},
+    return {scene,available:picnicWalkable,dispose,
+    captureDoorView(renderer:THREE.WebGLRenderer,world:THREE.Scene,x:number,y:number,z:number,yaw:number){
+      const cube=new THREE.CubeCamera(.12,2400,panorama);
+      cube.position.set(x,y,z);cube.update(renderer,world);
+      scene.background=panorama.texture;scene.backgroundRotation.y=-yaw;
+    },setIceOrder(order:IceOrder){cone.setOrder(order,true);held.setOrder(order,true);},clearIceOrder(){cone.setOrder(DEFAULT_ICE);held.setOrder(DEFAULT_ICE);},get authoredFlavours(){return String(cone.root.userData.authoredFlavours??'');},
     holdIce(camera:THREE.PerspectiveCamera,fraction:number){
       grip.group.visible=fraction>0;held.root.visible=fraction>0;if(fraction<=0)return;
       camera.updateMatrixWorld(true);
-      grip.group.position.set(Math.min(.34,.28*camera.aspect+.026),-.36,-.78).applyMatrix4(camera.matrixWorld);
+      gripPosition(camera,grip.group.position);
       grip.group.quaternion.copy(camera.quaternion);held.setMelt(fraction);
     },
     renderHeld(renderer:THREE.WebGLRenderer,camera:THREE.Camera){
@@ -104,7 +115,7 @@ export async function createLakesidePicnicInterior(environment:THREE.Texture|nul
       renderer.autoClear=false;renderer.info.autoReset=false;
       try{renderer.clearDepth();renderer.render(heldScene,camera);}finally{renderer.autoClear=clear;renderer.info.autoReset=reset;}
     },
-    update(dt:number,time:number,x:number,z:number,serve=0,transfer=0){
+    update(dt:number,time:number,x:number,z:number,serve=0,transfer=0,camera?:THREE.PerspectiveCamera){
       const dx=x-vendor.root.position.x,dz=z-vendor.root.position.z;
       const desired=Math.atan2(-dx,-dz),base=-Math.PI/2;
       const delta=Math.atan2(Math.sin(desired-base),Math.cos(desired-base));
@@ -114,7 +125,7 @@ export async function createLakesidePicnicInterior(environment:THREE.Texture|nul
       if(serve>.01){
         const hand=reachHand(vendor,1,conePos.set(.25,.10+serve*.28,-.12-serve*.27));
         vendor.bodyPivot.localToWorld(hand);
-        receive.set(x-.18,1.29,z+.22);
+        if(camera)gripPosition(camera,receive);else receive.copy(hand);
         cone.root.position.copy(hand).lerp(receive,transfer);
         cone.root.position.y+=.24*Math.sin(Math.PI*transfer); // clear the J9 glazing
       }
