@@ -1,0 +1,71 @@
+name: Build and deploy Lakeland World
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: lakelandworld-pages
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.5
+      - uses: actions/configure-pages@v5
+      - name: Install and verify
+        run: |
+          bun install --frozen-lockfile
+          npm run lint
+          node --import tsx --test src/{geo,game}/*.test.ts
+      - name: Build root-domain browser test release
+        run: VITE_ENABLE_CRUISE_TEST=1 npm run build -- --base=/
+      - name: Browser regression at domain root
+        run: |
+          set -euo pipefail
+          npm install --prefix "$RUNNER_TEMP/lakeland-playwright" --no-save playwright@1.56.1
+          "$RUNNER_TEMP/lakeland-playwright/node_modules/.bin/playwright" install --with-deps chromium
+          npm run preview -- --base=/ --host 127.0.0.1 --port 4173 --strictPort > "$RUNNER_TEMP/lakeland-vite.log" 2>&1 &
+          for i in $(seq 1 60); do curl -fsS --max-time 3 http://127.0.0.1:4173/ > "$RUNNER_TEMP/lakeland-preview.html" && break; sleep 1; done
+          entry=$(grep -oE 'src="/assets/[^"]+\.js"' "$RUNNER_TEMP/lakeland-preview.html" | head -n 1 | cut -d'"' -f2)
+          test -n "$entry"
+          mime=$(curl -fsS --max-time 15 -o /dev/null -w '%{content_type}' "http://127.0.0.1:4173$entry")
+          case "$mime" in *javascript*) echo "Preview entry MIME: $mime";; *) cat "$RUNNER_TEMP/lakeland-vite.log"; exit 1;; esac
+          sed -i 's|http://127.0.0.1:4173/LakelandRush/|http://127.0.0.1:4173/|g' scripts/mobile-smoke.mjs
+          CRUISE_SMOKE=1 PLAYWRIGHT_MODULE="$RUNNER_TEMP/lakeland-playwright/node_modules/playwright" node scripts/mobile-smoke.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: lakeland-release-browser-evidence
+          path: smoke-evidence/
+          if-no-files-found: ignore
+      - name: Build public production release
+        run: |
+          npm run build -- --base=/
+          test -f dist/index.html
+          grep -q 'src="/assets/' dist/index.html
+          ! grep -q '/LakelandRush/assets/' dist/index.html
+          touch dist/.nojekyll
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: dist
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
