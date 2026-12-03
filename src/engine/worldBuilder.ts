@@ -1,4 +1,5 @@
 import {cottageRoof} from './cottageRoof';
+import {roofChimneyPlacement} from './roofChimney';
 import * as THREE from 'three';
 import { stockGhyllProfile, BRIDGE_HOUSE_ID } from '../geo/stockGhyll';
 import { buildStockGhyll } from './stockGhyll';
@@ -20,6 +21,7 @@ import {buildGrass} from './grass';
 import {triangleGround,buildingGrades,type Ground} from '../geo/surfaceGround';
 import { halfWidth as mappedRoadHalfWidth } from '../geo/signagePlan';
 import {roadSurface,junctionPoints,unmarkedNearJunction,convexFootprint} from '../geo/roadPresentation';
+import {bridgeHouseRoadRibbon,roadRibbonCentreline,usesBridgeHouseRoadMesh} from '../geo/bridgeHouseRoad';
 import { inFacadeArea,planFacade,type FacadePlan } from '../geo/facadePlan';
 import { buildFacadeBatch } from './facades';
 import { buildCoffeeShop } from './coffeeShop';
@@ -648,26 +650,15 @@ function buildLakelandBuildingGeometries(
   wallGeo.translate(b.cx, baseTerrainY - foundationDepth, b.cz);
 
   // Pitched Slate Roof (4-sided hipped/pyramidal cap + chimney)
-  const spanX = Math.max(3.2, Math.min(28, maxX - minX));
-  const spanZ = Math.max(3.2, Math.min(28, maxZ - minZ));
   const roofH = b.kind === 'historic' ? 3.2 : 1.95;
 
   let roofPrism: THREE.BufferGeometry;
   const house=['cottage','stone_terrace'].includes(b.kind);
-  let chimneyY=baseTerrainY+wallH+roofH*.65;
-  let chimneyX=Math.cos(yaw)*spanX*.22,chimneyZ=-Math.sin(yaw)*spanX*.22;
   if(house){
     const pitched=cottageRoof(b.pts,b.cx,b.cz,baseTerrainY+wallH,yaw);
     roofPrism=pitched.roof;
     const fullWall=mergeGeometries([wallGeo,pitched.gables],false)!;
     wallGeo.dispose();pitched.gables.dispose();wallGeo=fullWall;
-    // Use the centre of a real roof triangle, even on L-shaped plans.
-    const v=roofPrism.getAttribute('position');
-    if(v.count>=3){
-      chimneyX=(v.getX(0)+v.getX(1)+v.getX(2))/3-b.cx;
-      chimneyZ=(v.getZ(0)+v.getZ(1)+v.getZ(2))/3-b.cz;
-      chimneyY=pitched.height([chimneyX,chimneyZ])+.40;
-    }
   }else if (!convexFootprint(b.pts)) {
     // Complex/concave footprints: flat cap inside the exact polygon, never span a street.
     roofPrism = new THREE.ExtrudeGeometry(shape, { depth: 0.2, bevelEnabled: false });
@@ -684,11 +675,6 @@ function buildLakelandBuildingGeometries(
     }
     roofPrism=new THREE.BufferGeometry();roofPrism.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));roofPrism.setAttribute('uv',new THREE.Float32BufferAttribute(uvs,2));roofPrism.computeVertexNormals();
   }
-
-  const chimney = new THREE.BoxGeometry(0.68, 1.35, 0.68);
-  chimney.translate(
-    b.cx+chimneyX,chimneyY,b.cz+chimneyZ,
-  );
 
   // Sparse generic glazing follows the footprint, without changing authored facades.
   const wp:number[]=[],wu:number[]=[];
@@ -711,12 +697,18 @@ function buildLakelandBuildingGeometries(
   winBand.setAttribute('uv',new THREE.Float32BufferAttribute(wu,2));winBand.computeVertexNormals();
 
   const roofCap = roofPrism.index ? roofPrism.toNonIndexed() : roofPrism;
-  const chimneyFaces = chimney.toNonIndexed();
-  const roofMerged = mergeGeometries([roofCap, chimneyFaces], false)!;
-  if (roofCap !== roofPrism) roofCap.dispose();
-  chimneyFaces.dispose();
-  roofPrism.dispose();
-  chimney.dispose();
+  const stack=roofChimneyPlacement(roofCap.getAttribute('position'),b.pts,b.cx,b.cz);
+  let roofMerged=roofCap;
+  if(stack){
+    const chimney=new THREE.BoxGeometry(stack.width,stack.top-stack.bottom,stack.width);
+    chimney.translate(stack.x,(stack.top+stack.bottom)/2,stack.z);
+    const chimneyFaces=chimney.toNonIndexed();
+    roofMerged=mergeGeometries([roofCap,chimneyFaces],false)!;
+    chimney.dispose();
+    chimneyFaces.dispose();
+    roofCap.dispose();
+  }
+  if(roofCap!==roofPrism)roofPrism.dispose();
 
   const toNonIdx = (g: THREE.BufferGeometry) => (g.index ? g.toNonIndexed() : g);
 
@@ -923,14 +915,24 @@ export function buildChunkGroup(
       halfWidth,
       segments: roadDecks,
     } : undefined;
-    // Densify to keep road meshes close to rendered terrain and stop paint near junctions.
-    const pts:Array<[number,number]>=[];
-    for(let i=0;i<r.pts.length;i++){
-      const b=r.pts[i],a=r.pts[i-1];if(!a){pts.push(b);continue;}
-      const count=Math.max(1,Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1])/2));
-      for(let j=1;j<=count;j++)pts.push([a[0]+(b[0]-a[0])*j/count,a[1]+(b[1]-a[1])*j/count]);
-    }
-    const geometry=buildRoadRibbonGeometry(pts,halfWidth,terrain,offset,false,deck,surfaceGround);
+    // The short Rydal Road reach crosses a carved stream bank. On that tile,
+    // sample several lanes across each row so the middle stays above the terrain.
+    const localRoad=usesBridgeHouseRoadMesh(chunk.key,r);
+    const pts=roadRibbonCentreline(r.pts,localRoad?.62:2);
+    let geometry:THREE.BufferGeometry|null;
+    let indicesPerSection=6;
+    if(localRoad&&pts.length>=2){
+      const ribbon=bridgeHouseRoadRibbon(pts,halfWidth,surfaceGround,offset,deck);
+      geometry=new THREE.BufferGeometry();
+      geometry.setAttribute('position',new THREE.Float32BufferAttribute(ribbon.positions,3));
+      geometry.setAttribute('uv',new THREE.Float32BufferAttribute(ribbon.uvs,2));
+      geometry.setIndex(ribbon.indices);geometry.computeVertexNormals();
+      indicesPerSection=ribbon.indicesPerSection;
+      if(deck)for(let i=1;i<pts.length;i++){
+        const [ax,az]=pts[i-1],[bx,bz]=pts[i];
+        deck.segments.push({ax,az,bx,bz,ay:ribbon.centreHeights[i-1],by:ribbon.centreHeights[i],halfWidth});
+      }
+    }else geometry=buildRoadRibbonGeometry(pts,halfWidth,terrain,offset,false,deck,surfaceGround);
     if(geometry){
       const style=roadSurface(r);
       if(style==='marked'){
@@ -938,7 +940,7 @@ export function buildChunkGroup(
         const index=geometry.index!;
         for(let i=0;i+1<pts.length;i++){
           const target=unmarkedNearJunction(pts[i],pts[i+1],junctions,halfWidth+2.5)?plain:paint;
-          for(let j=0;j<6;j++)target.push(index.getX(i*6+j));
+          for(let j=0;j<indicesPerSection;j++)target.push(index.getX(i*indicesPerSection+j));
         }
         for(const [indices,batch] of [[paint,primaryGeos],[plain,laneGeos]] as const){
           if(!indices.length)continue;

@@ -40,3 +40,8 @@ The production build passed TypeScript checks, the existing unit tests, and desk
 The priority road graph was re-imported from current OSM with both road approaches and Old Lake Road. The arcade centreline follows the imported alignment to Bridge House. An Environment Agency composite DTM extends street-level elevation coverage into Ambleside. Free Roam includes a tappable route and landmark map, fast travel, walking and sprinting, camera look and view options, and an isolated provisional Black Sheep Shop interior. Original exterior GLBs cover Lancaster House, Bridge House and Market Cross. See [accuracy, regeneration and missing references](ROAD_NETWORK_AMBLESIDE.md).
 
 Next, use owner photographs to validate the Black Sheep frontage and interior, then reconstruct and verify recognisable practical sites with current references. Collect labelled and unlabelled physical-device reviews at the same viewpoints.
+
+## Road and roof fix around Bridge House
+
+- Rydal Road and nearby mapped approaches now follow the rendered ground across their width, not only at each edge. The local road mesh preserves OSM centreline/width settings and keeps the deck above the carved channel.
+- Procedural chimneys sample their actual roof under all four corners, including the flat roof of the Ambleside Tap Yard. The authored Bridge House GLB is unchanged.
