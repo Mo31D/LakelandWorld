@@ -66,9 +66,13 @@
       window[disable] = choice !== 'allow';
       const denied = {analytics_storage:'denied', ad_storage:'denied', ad_user_data:'denied', ad_personalization:'denied'};
       function startAnalytics() {
-        if (choice !== 'allow' || loaded) return;
-        loaded = true;
+        if (choice !== 'allow') return;
         window[disable] = false;
+        if (loaded) {
+          window.gtag('consent', 'update', {...denied, analytics_storage:'granted'});
+          return;
+        }
+        loaded = true;
         window.dataLayer = window.dataLayer || [];
         window.gtag = function() { window.dataLayer.push(arguments); };
         window.gtag('consent', 'default', denied);
