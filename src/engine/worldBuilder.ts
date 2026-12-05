@@ -39,6 +39,7 @@ import {APARTMENTS_ID,CORRIDOR_CHUNKS,corridorPlan} from '../geo/waterheadCorrid
 import {PET_JUNCTION_CHUNK,PET_JUNCTION_WALL_ID,PET_TREE_POINTS,petJunctionPavement} from '../geo/petJunction';
 import {PET_SHOP_ID} from '../geo/petShopPlan';
 import {roofFromGeometry,roofFromModel} from './roofCollision';
+import {mappedWallRuns} from '../geo/borransParkWall';
 import {wallCollider,type SolidCollider} from '../game/buildingCollision';
 import {isWaterheadShoreWall,shoreWallSection} from '../geo/waterheadShoreWall';
 import {lakeRoadWallRuns,WALL_HEIGHT,WALL_WIDTH,waterheadCarParkPavement,waterheadCarParkKerb} from '../geo/lakeRoadWalls';
@@ -1027,9 +1028,7 @@ export function buildChunkGroup(
   const wallGeos: THREE.BufferGeometry[] = [];
   for (const w of chunk.walls) {
     if(chunk.key===PET_JUNCTION_CHUNK&&w.id===PET_JUNCTION_WALL_ID)continue;
-    for (let i = 0; i < w.pts.length - 1; i++) {
-      const [ax, az] = w.pts[i];
-      const [bx, bz] = w.pts[i + 1];
+    for (const [[ax,az],[bx,bz]] of mappedWallRuns(chunk.key,w.id,w.pts,chunk.roads)) {
       const len = Math.hypot(bx - ax, bz - az);
       if(len<.04)continue;
       const count=Math.max(1,Math.ceil(len/.95)),yaw=Math.atan2(bx-ax,bz-az);
