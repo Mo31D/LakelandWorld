@@ -34,7 +34,7 @@ export async function createLakesidePicnicInterior(environment:THREE.Texture|nul
   const heldScene=new THREE.Scene();heldScene.name='Picnic first-person item pass';
   heldScene.environment=environment;heldScene.environmentIntensity=.50;
   let doorstepTexture:THREE.CubeTexture|undefined;
-  let doorwayRequested=false,doorwayYaw=0;
+  let doorwayRequested=false,doorwayYaw=0,doorwayResolution=0;
   let disposed=false;const iceCleanup:Array<()=>void>=[];
   const dispose=()=>{if(disposed)return;disposed=true;doorstepTexture?.dispose();doorstepTexture=undefined;scene.background=null;for(const cleanup of iceCleanup)cleanup();disposeObjects(scene,borrowed);disposeObjects(heldScene,borrowed);};
   try{
@@ -107,25 +107,31 @@ export async function createLakesidePicnicInterior(environment:THREE.Texture|nul
     const key=new THREE.DirectionalLight(0xfff1df,2.0);key.position.set(1,5,2);scene.add(key);
     const fill=new THREE.DirectionalLight(0xffe6cc,.72);fill.position.set(-2.8,3,-2);scene.add(fill);
     return {scene,available:picnicWalkable,dispose,
-    loadDoorView(yaw:number){
+    loadDoorView(yaw:number,hd=false){
       doorwayYaw=yaw;scene.backgroundRotation.y=-yaw;if(doorwayRequested||disposed)return;doorwayRequested=true;
-      // One offline capture of the real Waterhead game scene. Its six 256px
-      // faces are packed in CubeTexture order; never draw the world from inside.
-      const side=256;
-      new THREE.ImageLoader().load(import.meta.env.BASE_URL+'assets/picnic-doorway-waterhead.webp',atlas=>{
-        if(disposed||atlas.naturalWidth!==side*3||atlas.naturalHeight!==side*2)return;
-        const faces:HTMLCanvasElement[]=[];
-        for(let i=0;i<6;i++){
-          const face=document.createElement('canvas');face.width=face.height=side;
-          const ctx=face.getContext('2d');if(!ctx)return;
-          ctx.drawImage(atlas,i%3*side,Math.floor(i/3)*side,side,side,0,0,side,side);faces.push(face);
-        }
-        const texture=new THREE.CubeTexture(faces);
-        texture.colorSpace=THREE.LinearSRGBColorSpace;texture.generateMipmaps=false;texture.minFilter=THREE.LinearFilter;
-        texture.needsUpdate=true;doorstepTexture=texture;
-        scene.background=texture;scene.backgroundRotation.y=-doorwayYaw;
-      },undefined,()=>{/* Local doorstep and sky remain visible without the optional backdrop. */});
+      // A single offline cube capture, never an exterior render during play.
+      // Normal devices get the genuine 512px faces; constrained devices keep 256.
+      const load=(high:boolean)=>{
+        const side=high?512:256;
+        const fallback=()=>{if(high&&!disposed)load(false);};
+        new THREE.ImageLoader().load(import.meta.env.BASE_URL+'assets/picnic-doorway-waterhead'+(high?'-hd':'')+'.webp',atlas=>{
+          if(disposed)return;
+          if(atlas.naturalWidth!==side*3||atlas.naturalHeight!==side*2){fallback();return;}
+          const faces:HTMLCanvasElement[]=[];
+          for(let i=0;i<6;i++){
+            const face=document.createElement('canvas');face.width=face.height=side;
+            const ctx=face.getContext('2d');if(!ctx){fallback();return;}
+            ctx.drawImage(atlas,i%3*side,Math.floor(i/3)*side,side,side,0,0,side,side);faces.push(face);
+          }
+          const texture=new THREE.CubeTexture(faces);
+          texture.colorSpace=THREE.LinearSRGBColorSpace;texture.generateMipmaps=false;texture.minFilter=THREE.LinearFilter;
+          texture.needsUpdate=true;doorstepTexture=texture;doorwayResolution=side;
+          scene.background=texture;scene.backgroundRotation.y=-doorwayYaw;
+        },undefined,fallback);
+      };
+      load(hd);
     },
+    get doorwayResolution(){return doorwayResolution;},
     resetForVisit(){cone.setOrder(DEFAULT_ICE);held.setOrder(DEFAULT_ICE);cone.root.visible=false;held.root.visible=false;grip.group.visible=false;vendor.root.rotation.y=-Math.PI/2;},
     setDoorLight(intensity:number){scene.backgroundIntensity=intensity;},
     get hasAuthoredOrder(){return !!cone.root.userData.authoredFlavours&&!!held.root.userData.authoredFlavours;},

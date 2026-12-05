@@ -42,6 +42,7 @@ jobs:
           test -n "$entry"
           mime=$(curl -fsS --max-time 15 -o /dev/null -w '%{content_type}' "http://127.0.0.1:4173$entry")
           case "$mime" in *javascript*) echo "Preview entry MIME: $mime";; *) cat "$RUNNER_TEMP/lakeland-vite.log"; exit 1;; esac
+          PLAYWRIGHT_MODULE="$RUNNER_TEMP/lakeland-playwright/node_modules/playwright" node scripts/capture-picnic-doorway.mjs
           sed -i 's|http://127.0.0.1:4173/LakelandRush/|http://127.0.0.1:4173/|g' scripts/mobile-smoke.mjs
           CRUISE_SMOKE=1 PLAYWRIGHT_MODULE="$RUNNER_TEMP/lakeland-playwright/node_modules/playwright" node scripts/mobile-smoke.mjs
       - uses: actions/upload-artifact@v4
@@ -54,6 +55,7 @@ jobs:
         run: |
           npm run build -- --base=/
           test -f dist/index.html
+          test -s dist/assets/picnic-doorway-waterhead-hd.webp
           grep -q 'src="/assets/' dist/index.html
           ! grep -q '/LakelandRush/assets/' dist/index.html
           touch dist/.nojekyll

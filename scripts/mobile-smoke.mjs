@@ -193,6 +193,10 @@ try{
    const leave=page.getByRole('button',{name:'Leave shop',exact:true});
    await leave.waitFor({timeout:60000});
    console.log('PICNIC_WARM_ENTRY_MS',Date.now()-entryStart);
+   await page.waitForFunction(()=>document.querySelector('[data-testid="world-renderer"]')?.getAttribute('data-picnic-frame')==='rendered',{},{timeout:15000});
+   console.log('PICNIC_FIRST_RENDER_MS',Date.now()-entryStart);
+   await page.waitForFunction(()=>document.querySelector('[data-testid="world-renderer"]')?.getAttribute('data-picnic-door-size')==='512',{},{timeout:15000});
+   console.log('PASS: high-resolution doorway atlas rendered');
    assert.equal(indoorRequests.length,4,'warm entry must not re-fetch the room');
    assert.ok(indoorRequests.includes('Lakeside_Picnic_J9_Stock.glb'),'entry loads only the visible J9 stock mesh');
    assert.ok(!indoorRequests.includes('Lakeside_Picnic_Sample_Stock.glb'));
