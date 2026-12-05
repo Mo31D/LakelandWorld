@@ -367,18 +367,25 @@ export default function App() {
     return()=>{window.removeEventListener('blur',clearLook);document.removeEventListener('visibilitychange',clearLook);};
   },[gameState,business,showPicnicShelf,showGuide,showMapModal,showSettingsModal,showTutorialModal]);
   return (
-    <div className="relative w-full h-full overflow-hidden bg-slate-950">
+    <div className="relative w-full h-full overflow-hidden bg-slate-950" onPointerDown={event=>{
+      const mount=mountRef.current,target=event.target;
+      if (!mount || !(target instanceof Element) || gameState !== 'playing' || business || showGuide ||
+          showMapModal || showSettingsModal || showTutorialModal || selectedRoute.mode !== 'freeroam' ||
+          lookPointer.current || (event.pointerType==='mouse'&&event.button!==0)) return;
+      // The joystick stops its owner's event. A second touch from that same
+      // zone can bubble here and own the camera, just like a touch on the canvas.
+      const surface=target.closest('[data-testid="explore-hud-v5"]');
+      if(!mount.contains(target)&&(!surface||target.closest('button,a,input,select,textarea,[role="dialog"],[role="button"]')))return;
+      if(event.pointerType!=='mouse')event.preventDefault();
+      mount.setPointerCapture(event.pointerId);
+      engineRef.current?.setAnimalLookHeld(true);
+      lookPointer.current = {id:event.pointerId,x:event.clientX,y:event.clientY,startX:event.clientX,startY:event.clientY,moved:false};
+    }}>
       {/* Isolated WebGL Viewport */}
       <div
         ref={mountRef}
         data-testid="game-canvas-mount"
         className="fixed inset-0 h-full w-full touch-none"
-        onPointerDown={event => {
-          if (gameState !== 'playing' || business || showGuide || showMapModal || showSettingsModal || showTutorialModal || selectedRoute.mode !== 'freeroam' || lookPointer.current || (event.pointerType==='mouse'&&event.button!==0)) return;
-          event.currentTarget.setPointerCapture(event.pointerId);
-          engineRef.current?.setAnimalLookHeld(true);
-          lookPointer.current = { id: event.pointerId, x: event.clientX, y: event.clientY,startX:event.clientX,startY:event.clientY,moved:false };
-        }}
         onPointerMove={event => {
           const pointer = lookPointer.current;
           if (gameState !== 'playing' || business || showGuide || showMapModal || showSettingsModal || showTutorialModal || pointer?.id !== event.pointerId) return;

@@ -2663,6 +2663,9 @@ export class LakelandEngine {
   }
 
   private pushHudSnapshot(): void {
+    if(import.meta.env.VITE_ENABLE_CRUISE_TEST==='1'&&this.activeRoute.mode==='freeroam'){
+      this.renderer.domElement.dataset.exploreInput=JSON.stringify({yaw:this.exploreYaw,advance:this.touchAdvance,jumps:this.exploreJumpCount,queued:this.exploreJumpPresses});
+    }
     const progress =
       this.activeRoute.mode === 'sprint' && this.compiledRoute.totalLength > 0
         ? Math.min(1, this.routeDist / this.compiledRoute.totalLength)

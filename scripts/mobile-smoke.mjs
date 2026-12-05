@@ -75,6 +75,48 @@ try{
   await page.waitForFunction(idle=>{const r=document.querySelector('[data-testid="floating-joystick"]')?.getBoundingClientRect();return r&&Math.abs(r.x-idle.x)<1&&Math.abs(r.y-idle.y)<1;},idle);
   assert.deepEqual(await stick.boundingBox(),idle,'release restores idle position');
  }
+ if(process.env.CRUISE_SMOKE==='1'){
+   const session=await page.context().newCDPSession(page);
+   const held=new Map();
+   const p=(id,x,y)=>({id,x,y,radiusX:3,radiusY:3});
+   const press=async(id,x,y)=>{held.set(id,p(id,x,y));await session.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[...held.values()]});};
+   const move=async(id,x,y)=>{held.set(id,p(id,x,y));await session.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[...held.values()]});};
+   const release=async id=>{await session.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[held.get(id)]});held.delete(id);};
+   const inset=await page.getByTestId('floating-joystick-zone').boundingBox();
+   assert.ok(inset);
+   const x=inset.x+inset.width*.31,y=inset.y+inset.height*.73,cx=inset.x+inset.width*.72,cy=inset.y+inset.height*.28;
+   const renderer=page.getByTestId('world-renderer');
+   const input=async()=>JSON.parse(await renderer.getAttribute('data-explore-input')??'{}');
+   const waitInput=async rule=>page.waitForFunction(rule);
+   try{
+     await press(1,x,y);await move(1,x,y-32);
+     await waitInput(()=>JSON.parse(document.querySelector('[data-explore-input]')?.dataset.exploreInput??'{}').advance>.5);
+     const base=await input();
+     await press(2,cx,cy);await move(2,cx-52,cy+12);
+     await page.waitForFunction(yaw=>Math.abs(JSON.parse(document.querySelector('[data-explore-input]')?.dataset.exploreInput??'{}').yaw-yaw)>.06,base.yaw);
+     await release(2);
+     assert.ok((await input()).advance>.5,'releasing the camera finger must not release the stick');
+     const jump=await page.getByRole('button',{name:'Jump (tap twice for double jump)',exact:true}).boundingBox();
+     assert.ok(jump);
+     await press(3,jump.x+jump.width/2,jump.y+jump.height/2);
+     await waitInput(()=>{const {jumps,queued}=JSON.parse(document.querySelector('[data-explore-input]')?.dataset.exploreInput??'{}');return jumps>0||queued>0;});
+     await release(3);
+     const fly=await bird.boundingBox();assert.ok(fly);
+     await press(4,fly.x+fly.width/2,fly.y+fly.height/2);
+     await page.waitForFunction(()=>document.querySelector('[data-testid="flight-toggle"]')?.getAttribute('aria-pressed')==='true');
+     await release(4);
+     assert.equal(await bird.getAttribute('aria-pressed'),'true','one secondary press toggles flight once');
+     assert.ok((await input()).advance>.5);
+     await release(1);
+     await waitInput(()=>JSON.parse(document.querySelector('[data-explore-input]')?.dataset.exploreInput??'{}').advance===0);
+     await bird.click();await page.waitForFunction(()=>document.querySelector('[data-testid="flight-toggle"]')?.getAttribute('aria-pressed')==='false');
+     await page.getByRole('button',{name:'Jump (tap twice for double jump)',exact:true}).waitFor();
+     console.log('PASS: simultaneous touch movement, orbit within stick zone, jump and flight');
+   }finally{
+     if(held.size)await session.send('Input.dispatchTouchEvent',{type:'touchCancel',touchPoints:[]}).catch(()=>{});
+     await session.detach();
+   }
+ }
  for(const pace of ['Walk','Jog','Run']){const b=page.getByRole('button',{name:pace,exact:true});await b.click();assert.equal(await b.getAttribute('aria-pressed'),'true');}
  await bird.click();await page.waitForFunction(()=>document.querySelector('[aria-label="Toggle free flight"]')?.getAttribute('aria-pressed')==='true');
  await page.getByRole('button',{name:'Fly up',exact:true}).waitFor();await page.getByRole('button',{name:'Fly down',exact:true}).waitFor();
