@@ -4,7 +4,9 @@ import {type FlavourId} from '../data/picnicCatalogue';
 
 type Parts={cone:string;scoop:string;pivot:string;attachments:string[]};
 type Model={scene:THREE.Group;cone:THREE.Group;scoop:THREE.Group};
-const cache=new Map<FlavourId,{refs:number;ready:Promise<Model>}>();
+type CachedModel={refs:number;ready:Promise<Model>;idleTimer?:ReturnType<typeof setTimeout>};
+const cache=new Map<FlavourId,CachedModel>();
+const MAX_IDLE=4,IDLE_MS=30000;
 let manifest:Promise<Record<string,Parts>>|undefined;
 const base=()=>import.meta.env.BASE_URL+'assets/picnic-flavours-v1/';
 function metadata(){if(!manifest)manifest=fetch(base()+'manifest.json').then(r=>{if(!r.ok)throw Error('Flavour manifest unavailable');return r.json() as Promise<Record<string,Parts>>;}).catch(e=>{manifest=undefined;throw e;});return manifest;}
@@ -29,10 +31,22 @@ async function load(id:FlavourId):Promise<Model>{
   return {scene,cone:group([entry.cone],new THREE.Vector3()),scoop:group([entry.scoop,...entry.attachments],pivot)};
  }catch(e){disposeScene(scene);throw e;}
 }
+function evict(id:FlavourId,entry:CachedModel){
+ if(entry.refs!==0||cache.get(id)!==entry)return;
+ cache.delete(id);clearTimeout(entry.idleTimer);void entry.ready.then(m=>disposeScene(m.scene),()=>{});
+}
+export function clearIdleFlavours(){for(const [id,entry] of cache)if(!entry.refs)evict(id,entry);}
 export function acquireFlavour(id:FlavourId){
  let entry=cache.get(id);
  if(!entry){entry={refs:0,ready:load(id)};cache.set(id,entry);}
- entry.refs++;
+ clearTimeout(entry.idleTimer);entry.idleTimer=undefined;entry.refs++;
  const owned=entry;let released=false;
- return {ready:owned.ready,release(){if(released)return;released=true;if(--owned.refs===0){if(cache.get(id)===owned)cache.delete(id);void owned.ready.then(m=>disposeScene(m.scene),()=>{});}}};
+ return {ready:owned.ready,release(){
+  if(released)return;released=true;if(--owned.refs!==0)return;
+  owned.idleTimer=setTimeout(()=>evict(id,owned),IDLE_MS);
+  void owned.ready.catch(()=>evict(id,owned));
+  const idle=[...cache].filter(([,v])=>!v.refs);
+  while(idle.length>MAX_IDLE){const [key,value]=idle.shift()!;evict(key,value);}
+ }};
 }
+export function preloadFlavour(id:FlavourId){const lease=acquireFlavour(id);lease.release();}

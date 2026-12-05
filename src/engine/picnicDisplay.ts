@@ -14,12 +14,36 @@ export function createPicnicDisplay(){
   texture.colorSpace=THREE.SRGBColorSpace;
   const tiles=new Map<string,number>();
   const faces:THREE.BufferGeometry[]=[];
-  const requests:HTMLImageElement[]=[];
+  const requests=new Set<HTMLImageElement>();
+  const queue:Array<{url:string;x:number;y:number}>=[];
+  let disposed=false,uploadTimer:ReturnType<typeof setTimeout>|undefined,pumpTimer:ReturnType<typeof setTimeout>|undefined;
   const economy=(navigator as Navigator & {connection?:{saveData?:boolean;effectiveType?:string}}).connection;
   const allowPhotos=!economy?.saveData&&!['2g','slow-2g'].includes(economy?.effectiveType??'');
   const abortImages=()=>{
-    for(const image of requests){image.onload=null;image.onerror=null;}
+    disposed=true;queue.length=0;clearTimeout(uploadTimer);clearTimeout(pumpTimer);
+    for(const image of requests){image.onload=null;image.onerror=null;image.removeAttribute('src');}
+    requests.clear();
   };
+  // Only two photo requests in flight, and at most one full atlas upload per 180 ms.
+  function pump(){
+    if(disposed)return;
+    while(requests.size<2&&queue.length){
+      const {url,x,y}=queue.shift()!,img=new Image();
+      img.crossOrigin='anonymous';img.decoding='async';requests.add(img);
+      const finish=()=>{requests.delete(img);img.onload=null;img.onerror=null;pump();};
+      img.onerror=finish;
+      img.onload=()=>{
+        if(!disposed&&img.width>0&&img.height>0){
+          const scale=Math.min(124/img.width,124/img.height);
+          try{ctx.fillStyle='#faf8f0';ctx.fillRect(x+2,y+2,124,124);ctx.drawImage(img,x+64-img.width*scale/2,y+64-img.height*scale/2,img.width*scale,img.height*scale);
+            if(uploadTimer===undefined)uploadTimer=setTimeout(()=>{uploadTimer=undefined;if(!disposed)texture.needsUpdate=true;},180);
+          }catch{/* Keep the printed ticket. */}
+        }
+        finish();
+      };
+      img.src=url;
+    }
+  }
   texture.addEventListener('dispose',abortImages);
   function tile(key:string,title:string,photo?:string){
     const cached=tiles.get(key);
@@ -38,16 +62,7 @@ export function createPicnicDisplay(){
       ctx.save();ctx.translate(x+64,y+66);ctx.scale(1,2.9);
       ctx.font='bold 13px Georgia';ctx.textBaseline='middle';ctx.fillText(title,0,0,114);ctx.restore();
     }
-    if(photo&&allowPhotos){
-      const img=new Image();img.crossOrigin='anonymous';img.decoding='async';
-      img.onload=()=>{
-        const scale=Math.min(124/img.width,124/img.height);
-        ctx.fillStyle='#faf8f0';ctx.fillRect(x+2,y+2,124,124);
-        ctx.drawImage(img,x+64-img.width*scale/2,y+64-img.height*scale/2,img.width*scale,img.height*scale);
-        texture.needsUpdate=true;
-      };
-      requests.push(img);img.src=SHOP_ORIGIN+photo;
-    }
+    if(photo&&allowPhotos)queue.push({url:SHOP_ORIGIN+photo,x,y});
     return index;
   }
   function face(index:number,pos:THREE.Vector3,q:THREE.Quaternion,w:number,h:number){
@@ -77,6 +92,7 @@ export function createPicnicDisplay(){
       }
       const combined=mergeGeometries(faces);
       faces.forEach(g=>g.dispose());
+      if(queue.length)pumpTimer=setTimeout(pump,0);
       return new THREE.Mesh(combined,new THREE.MeshStandardMaterial({map:texture,roughness:.87}));
     }
   };

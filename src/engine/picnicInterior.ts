@@ -19,23 +19,30 @@ export async function createLakesidePicnicInterior(environment:THREE.Texture|nul
   scene.environment=environment;scene.environmentIntensity=.55;scene.fog=new THREE.Fog(0xc5d9dc,12,36);
   const borrowed=new Set<THREE.Texture>([shadow]);if(environment)borrowed.add(environment);
   const loader=new GLTFLoader();
-  const load=async(name:string)=>{
+  const fetchAsset=async(name:string)=>{
     const response=await fetch(ROOT+name,{signal});if(!response.ok)throw Error('Picnic asset unavailable: '+name);
-    const asset=await loader.parseAsync(await response.arrayBuffer(),ROOT);
+    return response.arrayBuffer();
+  };
+  // Keep network I/O parallel, but stagger parsing and room construction.
+  const yieldStage=async()=>{await new Promise<void>(resolve=>setTimeout(resolve,0));if(signal.aborted)throw new DOMException('Aborted','AbortError');};
+  const parse=async(data:ArrayBuffer)=>{
+    await yieldStage();
+    const asset=await loader.parseAsync(data,ROOT);
     if(signal.aborted){disposeObjects(asset.scene,borrowed);throw new DOMException('Aborted','AbortError');}
-    return asset.scene;
+    scene.add(asset.scene);return asset.scene;
   };
   const heldScene=new THREE.Scene();heldScene.name='Picnic first-person item pass';
   heldScene.environment=environment;heldScene.environmentIntensity=.50;
   let doorstepTexture:THREE.CubeTexture|undefined;
+  let doorwayRequested=false,doorwayYaw=0;
   let disposed=false;const iceCleanup:Array<()=>void>=[];
   const dispose=()=>{if(disposed)return;disposed=true;doorstepTexture?.dispose();doorstepTexture=undefined;scene.background=null;for(const cleanup of iceCleanup)cleanup();disposeObjects(scene,borrowed);disposeObjects(heldScene,borrowed);};
   try{
     const names=['Lakeside_Picnic_Fixtures.glb','Lakeside_Picnic_Interior_Ceiling_V.glb','Lakeside_Picnic_J9_Stock.glb','Lakeside_Picnic_Vendor_Apron.glb'];
-    const results=await Promise.allSettled(names.map(load));
-    for(const result of results)if(result.status==='fulfilled')scene.add(result.value);
-    if(signal.aborted||results.some(r=>r.status==='rejected'))throw Error('Picnic interior load cancelled or incomplete');
-    const [fixtures,ceiling,stock,apron]=results.map(r=>(r as PromiseFulfilledResult<THREE.Group>).value);
+    const buffers=await Promise.all(names.map(fetchAsset));
+    const parts:THREE.Group[]=[];
+    for(const buffer of buffers)parts.push(await parse(buffer));
+    const [fixtures,ceiling,stock,apron]=parts;
     fixtures.name='Measured shop shell, fixtures and shelf anchors';ceiling.name='Interior V ceiling';
     stock.name='Nine J9 trays';
     const anchors:THREE.Object3D[]=[];
@@ -57,9 +64,12 @@ export async function createLakesidePicnicInterior(environment:THREE.Texture|nul
         child.position.x+=plan.tx??0;child.position.z+=plan.tz??0;
       }
     }
-    const front=createPicnicEntranceDisplays();
-    scene.add(front.group,layoutPicnicSampleStock([...anchors,...front.anchors]));
+    await yieldStage();
+    const front=createPicnicEntranceDisplays();scene.add(front.group);
+    await yieldStage();
+    scene.add(layoutPicnicSampleStock([...anchors,...front.anchors]));
 
+    await yieldStage();
     const vendor=createRunnerModel(shadow);vendor.root.name='Lakeside Picnic seller';vendor.root.position.set(PICNIC_VENDOR.x,0,PICNIC_VENDOR.z);vendor.root.rotation.y=-Math.PI/2;
     vendor.backpack.visible=false;vendor.scarfTail.visible=false;vendor.flightSuit.visible=false;
     vendor.root.traverse(o=>{if(o instanceof THREE.Mesh)for(const m of Array.isArray(o.material)?o.material:[o.material])if(m instanceof THREE.MeshStandardMaterial){const c=m.color.getHex();if([0x34625d,0x293f41,0x528078].includes(c))m.color.setHex(0x303a36);}});
@@ -98,6 +108,7 @@ export async function createLakesidePicnicInterior(environment:THREE.Texture|nul
     const fill=new THREE.DirectionalLight(0xffe6cc,.72);fill.position.set(-2.8,3,-2);scene.add(fill);
     return {scene,available:picnicWalkable,dispose,
     loadDoorView(yaw:number){
+      doorwayYaw=yaw;scene.backgroundRotation.y=-yaw;if(doorwayRequested||disposed)return;doorwayRequested=true;
       // One offline capture of the real Waterhead game scene. Its six 256px
       // faces are packed in CubeTexture order; never draw the world from inside.
       const side=256;
@@ -112,9 +123,10 @@ export async function createLakesidePicnicInterior(environment:THREE.Texture|nul
         const texture=new THREE.CubeTexture(faces);
         texture.colorSpace=THREE.LinearSRGBColorSpace;texture.generateMipmaps=false;texture.minFilter=THREE.LinearFilter;
         texture.needsUpdate=true;doorstepTexture=texture;
-        scene.background=texture;scene.backgroundRotation.y=-yaw;
+        scene.background=texture;scene.backgroundRotation.y=-doorwayYaw;
       },undefined,()=>{/* Local doorstep and sky remain visible without the optional backdrop. */});
     },
+    resetForVisit(){cone.setOrder(DEFAULT_ICE);held.setOrder(DEFAULT_ICE);cone.root.visible=false;held.root.visible=false;grip.group.visible=false;vendor.root.rotation.y=-Math.PI/2;},
     setDoorLight(intensity:number){scene.backgroundIntensity=intensity;},
     get hasAuthoredOrder(){return !!cone.root.userData.authoredFlavours&&!!held.root.userData.authoredFlavours;},
     lockFallback(){cone.lockFallback();held.lockFallback();},

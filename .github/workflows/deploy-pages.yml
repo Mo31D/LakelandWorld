@@ -1,14 +1,14 @@
 name: Build and deploy Lakeland World
 on:
   push:
-    branches: [main]
+    branches: [main, perf/picnic-interior-streaming]
   workflow_dispatch:
 permissions:
   contents: read
   pages: write
   id-token: write
 concurrency:
-  group: lakelandworld-pages
+  group: lakelandworld-pages-${{ github.ref }}
   cancel-in-progress: true
 jobs:
   build:
@@ -23,6 +23,7 @@ jobs:
         with:
           bun-version: 1.4.5
       - uses: actions/configure-pages@v5
+        if: github.ref == 'refs/heads/main'
       - name: Install and verify
         run: |
           bun install --frozen-lockfile
@@ -57,9 +58,11 @@ jobs:
           ! grep -q '/LakelandRush/assets/' dist/index.html
           touch dist/.nojekyll
       - uses: actions/upload-pages-artifact@v4
+        if: github.ref == 'refs/heads/main'
         with:
           path: dist
   deploy:
+    if: github.ref == 'refs/heads/main'
     needs: build
     runs-on: ubuntu-latest
     environment:

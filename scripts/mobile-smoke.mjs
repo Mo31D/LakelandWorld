@@ -166,7 +166,7 @@ try{
    const indoorRequests=[];
    const trackIndoor=r=>{if(/lakeside-picnic-v4\/[^/]+\.glb$/.test(r.url()))indoorRequests.push(r.url().split('/').at(-1));};
    page.on('request',trackIndoor);
-   await page.goto('http://127.0.0.1:4173/LakelandRush/?safe=1&leisure-test=1',{waitUntil:'domcontentloaded'});
+   await page.goto('http://127.0.0.1:4173/LakelandRush/?safe=1&leisure-test=1&picnic-prefetch-test=1',{waitUntil:'domcontentloaded'});
    await page.getByRole('button',{name:'Explore freely',exact:true}).click({timeout:150000});
    await page.getByRole('button',{name:'Open world map'}).click();
    await page.getByRole('button',{name:'Lakeside Picnic',exact:true}).last().click();
@@ -187,14 +187,15 @@ try{
    await enter.waitFor({timeout:60000});
    assert.equal((await enter.innerText()).trim(),'','door interaction is icon-only');
    assert.equal((await buy.innerText()).trim(),'','ice cream interaction is icon-only');
-   assert.deepEqual(indoorRequests,[],'no interior downloads before entering Lakeside Picnic');
-   await page.keyboard.press('e');
+   await page.waitForFunction(()=>document.querySelector('[data-testid="world-renderer"]')?.getAttribute('data-picnic-cache')==='ready',{},{timeout:60000});
+   assert.equal(indoorRequests.length,4,'nearby preparation fetches only the four required meshes');
+   const entryStart=Date.now();await page.keyboard.press('e');
    const leave=page.getByRole('button',{name:'Leave shop',exact:true});
    await leave.waitFor({timeout:60000});
-   assert.equal(indoorRequests.length,4);
+   console.log('PICNIC_WARM_ENTRY_MS',Date.now()-entryStart);
+   assert.equal(indoorRequests.length,4,'warm entry must not re-fetch the room');
    assert.ok(indoorRequests.includes('Lakeside_Picnic_J9_Stock.glb'),'entry loads only the visible J9 stock mesh');
    assert.ok(!indoorRequests.includes('Lakeside_Picnic_Sample_Stock.glb'));
-   page.off('request',trackIndoor);
    assert.equal(await page.getByRole('button',{name:'Cancel purchase',exact:true}).count(),0,'E enters without starting a purchase');
    // In the shallower customer room, walk towards the coolers and turn to the sweets shelf.
    await page.keyboard.down('w');try{await page.waitForTimeout(1750);}finally{await page.keyboard.up('w');}
@@ -251,6 +252,7 @@ try{
 
    await page.getByText('Buying ice cream…',{exact:true}).waitFor({state:'hidden',timeout:90000});
    await leave.waitFor();
+   assert.equal(indoorRequests.length,4,'repeat entry and purchase reuse the retained interior');page.off('request',trackIndoor);
    await leave.click();
    await page.getByText(/^Ice cream · /).waitFor();
    console.log('PURCHASE_WALL_MS',Date.now()-purchaseStart);

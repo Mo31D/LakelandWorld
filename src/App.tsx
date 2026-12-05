@@ -266,7 +266,7 @@ export default function App() {
     requestAnimationFrame(()=>document.querySelector<HTMLButtonElement>('[data-testid="picnic-shelf-marker"]')?.focus());
   },[]);
   const openPicnicShelf=()=>{if(!hud.picnicIndoor||hud.leisureMode)return;engineRef.current?.setBusinessPanel(true);setShowPicnicShelf(hud.picnicShelf?.section??'mint');};
-  const openIceMenu=()=>{engineRef.current?.setBusinessPanel(true);setShowPicnicShelf('ice');};
+  const openIceMenu=()=>{engineRef.current?.preparePicnicMenu();engineRef.current?.setBusinessPanel(true);setShowPicnicShelf('ice');};
   const confirmIce=(order:IceOrder)=>{const engine=engineRef.current;if(!engine)return;engine.setBusinessPanel(false);if(engine.orderIceCream(order))setShowPicnicShelf(null);else engine.setBusinessPanel(true);};
   const closeBusiness=useCallback(()=>{engineRef.current?.setBusinessPanel(false);setBusiness(null);},[]);
   const openBusiness=(id:string)=>{const profile=BUSINESS_PROFILES[id];if(!profile)return;engineRef.current?.setBusinessPanel(true);setBusiness(profile);};
@@ -491,7 +491,7 @@ export default function App() {
       )}
 
       {showGuide&&engineRef.current&&<GuideOverlay key={guideKey} onBusiness={openBusiness} engine={engineRef.current} player={{id:'player',name:'Current location',x:hud.playerX,z:hud.playerZ}} initial={guideInitial} onClose={keep=>void closeGuide(keep)} onFollow={target=>{setWaypoint(target);void closeGuide(true);}}/>}
-      {showPicnicShelf==='ice'?<IceCreamMenu onClose={closePicnicShelf} onConfirm={confirmIce}/>:showPicnicShelf&&<PicnicShelf sectionId={showPicnicShelf} onClose={closePicnicShelf}/>}
+      {showPicnicShelf==='ice'?<IceCreamMenu onClose={closePicnicShelf} onConfirm={confirmIce} onPreview={id=>engineRef.current?.previewPicnicFlavour(id)}/>:showPicnicShelf&&<PicnicShelf sectionId={showPicnicShelf} onClose={closePicnicShelf}/>}
       {business&&<BusinessPanel profile={business} onClose={closeBusiness} onDirections={businessDirections} canBuy={!showGuide&&!!hud.canBuyIce} onVirtualBuy={()=>{closeBusiness();openIceMenu();}}/>}
       {guideClosing&&<div className="fixed inset-0 z-40 bg-slate-950/70 flex items-center justify-center text-white">Returning to your location…</div>}
       {/* Pause & Photo Mode Modal */}

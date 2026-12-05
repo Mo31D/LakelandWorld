@@ -33,9 +33,9 @@ export function createIceCream(initial:IceOrder=DEFAULT_ICE){
  let leases:ReturnType<typeof acquireFlavour>[]=[];
  function clearAuthored(){generation++;authoredCone?.removeFromParent();authoredCone=undefined;for(const g of authoredScoops)g.removeFromParent();authoredScoops=[];for(const lease of leases)lease.release();leases=[];root.userData.authoredFlavours=undefined;}
  function paint(mesh:typeof scoop,id:FlavourId){
-   const f=flavour(id),p=mesh.geometry.getAttribute('position'),col=new Float32Array(p.count*3),base=new THREE.Color(f.color),accent=new THREE.Color(f.accent),c=new THREE.Color();
+   const f=flavour(id),p=mesh.geometry.getAttribute('position'),existing=mesh.geometry.getAttribute('color'),attribute=existing instanceof THREE.BufferAttribute?existing:new THREE.BufferAttribute(new Float32Array(p.count*3),3),col=attribute.array,base=new THREE.Color(f.color),accent=new THREE.Color(f.accent),c=new THREE.Color();
    for(let i=0;i<p.count;i++){const v=Math.sin(p.getX(i)*363+p.getY(i)*271+p.getZ(i)*179)*43758.5453;const n=v-Math.floor(v);c.copy(base).lerp(accent,n>.87?.78:n*.15);col[i*3]=c.r;col[i*3+1]=c.g;col[i*3+2]=c.b;}
-   mesh.geometry.setAttribute('color',new THREE.BufferAttribute(col,3));
+   if(!existing)mesh.geometry.setAttribute('color',attribute);attribute.needsUpdate=true;
  }
  function setMelt(value:number){
    fraction=value;const n=order.flavours.length,real=authoredScoops.length===n;

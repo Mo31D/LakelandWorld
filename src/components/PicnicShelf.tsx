@@ -30,9 +30,9 @@ export function PicnicShelf({sectionId='mint',onClose}:{sectionId?:string;onClos
  <footer className="flex items-center justify-between gap-2"><span role="status" className="flex items-center gap-2 text-sm text-slate-300"><ShoppingBag size={17}/>{total} virtual {total===1?'item':'items'}</span><div className="flex items-center gap-2"><button type="button" aria-label="Remove one from virtual basket" disabled={!quantity} onClick={()=>change(-1)} className="h-11 w-10 rounded-lg border border-white/25 disabled:opacity-30">−</button><span className="tabular-nums">{quantity}</span><button type="button" disabled={quantity>=99} onClick={()=>change(1)} className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-teal-200 px-3 py-2 text-sm font-bold text-slate-950 disabled:opacity-40"><ShoppingBag size={17}/> Add to virtual basket</button></div></footer>
  </Frame>;
 }
-export function IceCreamMenu({onClose,onConfirm}:{onClose:()=>void;onConfirm:(order:IceOrder)=>void}){
+export function IceCreamMenu({onClose,onConfirm,onPreview}:{onClose:()=>void;onConfirm:(order:IceOrder)=>void;onPreview?:(id:FlavourId)=>void}){
  const [count,setCount]=useState(1),[vessel,setVessel]=useState<IceOrder['vessel']>('cone'),[selected,setSelected]=useState<FlavourId[]>([]),[active,setActive]=useState(0);
- const select=(id:FlavourId)=>{setSelected(old=>{const a=old.slice();a[active]=id;return a;});if(active<count-1)setActive(active+1);};
+ const select=(id:FlavourId)=>{onPreview?.(id);setSelected(old=>{const a=old.slice();a[active]=id;return a;});if(active<count-1)setActive(active+1);};
  const valid=Array.from({length:count},(_,i)=>selected[i]).every(id=>DISPLAY_FLAVOURS.includes(id));
  const setSize=(n:number)=>{setCount(n);setActive(Math.min(active,n-1));setSelected(old=>old.slice(0,n));};
  const f=selected[active]?flavour(selected[active]):null;
