@@ -38,7 +38,8 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
   saveData,
   isReady,
 }) => {
-  const selectedRoute = routes.find((r) => r.id === selectedRouteId) ?? routes[0];
+  const menuRoutes = [...routes.filter((r) => r.mode === 'freeroam'), ...routes.filter((r) => r.mode !== 'freeroam')];
+  const selectedRoute = routes.find((r) => r.id === selectedRouteId) ?? menuRoutes[0];
   const rec = saveData.records[selectedRoute.id];
 
   return (
@@ -101,7 +102,7 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
       <div className="my-auto shrink-0 max-w-2xl w-full pointer-events-auto flex flex-col gap-4">
         {/* Route Selection Grid */}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pr-1">
-          {routes.map((route) => {
+          {menuRoutes.map((route) => {
             const active = route.id === selectedRoute.id;
             const rRec = saveData.records[route.id];
             return (
@@ -109,6 +110,7 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
                 key={route.id}
                 data-route-id={route.id}
                 data-route-mode={route.mode}
+                aria-pressed={active}
                 type="button"
                 onClick={() => onSelectRoute(route)}
                 className={`text-left p-3.5 rounded-xl border transition-all cursor-pointer ${

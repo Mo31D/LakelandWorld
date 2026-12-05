@@ -35,6 +35,9 @@ try{
  const startup=Date.now();
  await page.goto('http://127.0.0.1:4173/LakelandRush/',{waitUntil:'domcontentloaded',timeout:60000});
  await page.getByRole('button',{name:'Explore freely',exact:true}).waitFor({timeout:150000});
+ const firstRoute=page.locator('button[data-route-mode]').first();
+ assert.equal(await firstRoute.getAttribute('data-route-mode'),'freeroam','Free Roam is the first menu option');
+ assert.equal(await firstRoute.getAttribute('aria-pressed'),'true','a fresh session defaults to Free Roam');
  console.log('STARTUP_READY_MS',Date.now()-startup);
  const raceIds=await page.locator('[data-route-mode="sprint"]').evaluateAll(nodes=>nodes.map(n=>n.getAttribute('data-route-id')));
  assert.ok(raceIds.length>=7,'all seven currently mapped race routes present');
