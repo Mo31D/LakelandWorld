@@ -4,6 +4,7 @@ import {PICNIC_COUNTER_AISLE_Z,picnicWalkable} from './picnicLayout';
 export const PICNIC_ENTRY = [0, -.62] as const;
 const AISLE_Z = PICNIC_COUNTER_AISLE_Z;
 const COUNTER_X = -1.64;
+export const PICNIC_SERVE_START = 1.53;
 export const PICNIC_TRANSFER_START = 2.18;
 export const PICNIC_HANDOFF = 2.61;
 export const PICNIC_SERVICE_SECONDS = 2.82;
@@ -19,7 +20,7 @@ export function picnicServicePose(t: number) {
   const z = PICNIC_ENTRY[1] + (AISLE_Z - PICNIC_ENTRY[1]) * (approach - returnDown);
   const x = PICNIC_ENTRY[0] + COUNTER_X * (across - returnAcross);
   const angle = Math.PI * .5 * (turn + faceDoor);
-  const service = smooth((t - 1.53) / .51);
+  const service = smooth((t - PICNIC_SERVE_START) / .51);
   const transfer = smooth((t - PICNIC_TRANSFER_START) / .43);
   return {
     x, z,

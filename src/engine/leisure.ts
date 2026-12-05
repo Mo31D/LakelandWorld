@@ -65,7 +65,7 @@ export function createIceCream(initial:IceOrder=DEFAULT_ICE){
   }).catch(error=>{if(!disposed&&ticket===generation){console.warn('Authored ice cream unavailable; using fallback',error);clearAuthored();setMelt(fraction);}});
  }
  setOrder(initial);
- return {root,scoop,setOrder,setMelt,get radius(){return authoredScoops.length===order.flavours.length?.04:.065;},dispose(){if(disposed)return;disposed=true;clearAuthored();root.removeFromParent();for(const m of [cone,cup,...scoops]){m.geometry.dispose();m.material.dispose();}}};
+ return {root,scoop,setOrder,setMelt,lockFallback(){clearAuthored();setMelt(fraction);},get radius(){return authoredScoops.length===order.flavours.length?.04:.065;},dispose(){if(disposed)return;disposed=true;clearAuthored();root.removeFromParent();for(const m of [cone,cup,...scoops]){m.geometry.dispose();m.material.dispose();}}};
 }
 
 // Solve the wrist in body coordinates, then convert the forearm rotation to its parent's space.

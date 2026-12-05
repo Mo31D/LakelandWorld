@@ -27,9 +27,9 @@ export async function createLakesidePicnicInterior(environment:THREE.Texture|nul
   };
   const heldScene=new THREE.Scene();heldScene.name='Picnic first-person item pass';
   heldScene.environment=environment;heldScene.environmentIntensity=.50;
-  let capture:{cube:THREE.CubeCamera;face:number;yaw:number}|undefined;
+  let doorstepTexture:THREE.CubeTexture|undefined;
   let disposed=false;const iceCleanup:Array<()=>void>=[];
-  const dispose=()=>{if(disposed)return;disposed=true;capture=undefined;for(const cleanup of iceCleanup)cleanup();disposeObjects(scene,borrowed);disposeObjects(heldScene,borrowed);};
+  const dispose=()=>{if(disposed)return;disposed=true;doorstepTexture?.dispose();doorstepTexture=undefined;scene.background=null;for(const cleanup of iceCleanup)cleanup();disposeObjects(scene,borrowed);disposeObjects(heldScene,borrowed);};
   try{
     const names=['Lakeside_Picnic_Fixtures.glb','Lakeside_Picnic_Interior_Ceiling_V.glb','Lakeside_Picnic_J9_Stock.glb','Lakeside_Picnic_Vendor_Apron.glb'];
     const results=await Promise.allSettled(names.map(load));
@@ -97,39 +97,28 @@ export async function createLakesidePicnicInterior(environment:THREE.Texture|nul
     const key=new THREE.DirectionalLight(0xfff1df,2.0);key.position.set(1,5,2);scene.add(key);
     const fill=new THREE.DirectionalLight(0xffe6cc,.72);fill.position.set(-2.8,3,-2);scene.add(fill);
     return {scene,available:picnicWalkable,dispose,
-    prepareDoorView(x:number,y:number,z:number,yaw:number){
-      const panorama=new THREE.WebGLCubeRenderTarget(256,{generateMipmaps:false});
-      iceCleanup.push(()=>panorama.dispose());
-      const cube=new THREE.CubeCamera(.12,2400,panorama);
-      // Match CubeCamera.update's WebGL face orientation without rendering all six at once.
-      cube.coordinateSystem=THREE.WebGLCoordinateSystem;cube.updateCoordinateSystem();
-      cube.position.set(x,y,z);cube.updateMatrixWorld(true);
-      capture={cube,face:0,yaw};
+    loadDoorView(yaw:number){
+      // One offline capture of the real Waterhead game scene. Its six 256px
+      // faces are packed in CubeTexture order; never draw the world from inside.
+      const side=256;
+      new THREE.ImageLoader().load(import.meta.env.BASE_URL+'assets/picnic-doorway-waterhead.webp',atlas=>{
+        if(disposed||atlas.naturalWidth!==side*3||atlas.naturalHeight!==side*2)return;
+        const faces:HTMLCanvasElement[]=[];
+        for(let i=0;i<6;i++){
+          const face=document.createElement('canvas');face.width=face.height=side;
+          const ctx=face.getContext('2d');if(!ctx)return;
+          ctx.drawImage(atlas,i%3*side,Math.floor(i/3)*side,side,side,0,0,side,side);faces.push(face);
+        }
+        const texture=new THREE.CubeTexture(faces);
+        texture.colorSpace=THREE.LinearSRGBColorSpace;texture.generateMipmaps=false;texture.minFilter=THREE.LinearFilter;
+        texture.needsUpdate=true;doorstepTexture=texture;
+        scene.background=texture;scene.backgroundRotation.y=-yaw;
+      },undefined,()=>{/* Local doorstep and sky remain visible without the optional backdrop. */});
     },
-    get doorViewPending(){return capture!==undefined;},
-    renderDoorFace(renderer:THREE.WebGLRenderer,world:THREE.Scene){
-      if(!capture||disposed)return;
-      const {cube,face,yaw}=capture;
-      const target=renderer.getRenderTarget(),oldFace=renderer.getActiveCubeFace(),mip=renderer.getActiveMipmapLevel();
-      const {shadowMap,xr}=renderer;
-      const auto=shadowMap.autoUpdate,needs=shadowMap.needsUpdate,xrEnabled=xr.enabled;
-      try{
-        // The world hasn't moved since entry; reuse its most recent outdoor shadow pass.
-        shadowMap.autoUpdate=false;shadowMap.needsUpdate=false;xr.enabled=false;
-        renderer.setRenderTarget(cube.renderTarget,face);
-        renderer.render(world,cube.children[face] as THREE.PerspectiveCamera);
-      }catch(error){
-        capture=undefined;console.warn('Lakeside Picnic doorway view',error);
-        return;
-      }finally{
-        renderer.setRenderTarget(target,oldFace,mip);
-        shadowMap.autoUpdate=auto;shadowMap.needsUpdate=needs;xr.enabled=xrEnabled;
-      }
-      if(face===5){
-        scene.background=cube.renderTarget.texture;scene.backgroundRotation.y=-yaw;
-        capture=undefined;
-      }else capture.face++;
-    },setIceOrder(order:IceOrder){cone.setOrder(order,true);held.setOrder(order,true);},clearIceOrder(){cone.setOrder(DEFAULT_ICE);held.setOrder(DEFAULT_ICE);},get authoredFlavours(){return String(cone.root.userData.authoredFlavours??'');},
+    setDoorLight(intensity:number){scene.backgroundIntensity=intensity;},
+    get hasAuthoredOrder(){return !!cone.root.userData.authoredFlavours&&!!held.root.userData.authoredFlavours;},
+    lockFallback(){cone.lockFallback();held.lockFallback();},
+    setIceOrder(order:IceOrder){cone.setOrder(order,true);held.setOrder(order,true);},clearIceOrder(){cone.setOrder(DEFAULT_ICE);held.setOrder(DEFAULT_ICE);},get authoredFlavours(){return String(cone.root.userData.authoredFlavours??'');},
     holdIce(camera:THREE.PerspectiveCamera,fraction:number){
       grip.group.visible=fraction>0;held.root.visible=fraction>0;if(fraction<=0)return;
       camera.updateMatrixWorld(true);

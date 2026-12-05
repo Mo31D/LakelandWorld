@@ -271,6 +271,34 @@ try{
    console.log('STAND_WALL_MS',Date.now()-standStart);
    console.log('PASS: picnic purchase, ice cream, seat and backpack lifecycle');
  }
+ // The service must not wait for an optional flavour model or the doorway photo.
+ if(process.env.CRUISE_SMOKE==='1'){
+   const cold=await browser.newPage({viewport:{width:390,height:650},isMobile:true,hasTouch:true});
+   let release;
+   const pending=new Promise(resolve=>{release=resolve;});
+   let requested=false,doorBackdrop=false;
+   try{
+     await cold.route('**/assets/picnic-flavours-v1/mint.glb',async route=>{requested=true;await pending;await route.abort();});
+     await cold.route('**/assets/picnic-doorway-waterhead.webp',route=>{doorBackdrop=true;return route.abort();});
+     await cold.goto(entryURL+'?safe=1&leisure-test=1',{waitUntil:'domcontentloaded'});
+     await cold.getByRole('button',{name:'Explore freely',exact:true}).click({timeout:120000});
+     assert.equal(doorBackdrop,false,'doorway render is not fetched during world startup');
+     await cold.getByTestId('picnic-door-actions').getByRole('button',{name:'Buy ice cream',exact:true}).tap();
+     const menu=cold.getByTestId('ice-cream-menu');
+     await menu.getByRole('button',{name:'Mint Choc Chip',exact:true}).tap();
+     await menu.getByRole('button',{name:/Buy virtually/}).tap();
+     const buying=cold.getByText('Buying ice cream…',{exact:true});
+     await buying.waitFor();
+     await buying.waitFor({state:'hidden',timeout:30000});
+     assert.ok(requested&&doorBackdrop,'both optional downloads were exercised');
+     const room=cold.getByTestId('world-renderer');
+     assert.equal(await room.getAttribute('data-picnic-authored'),'','the handoff used the matching fallback scoop');
+     release();
+     await cold.getByRole('button',{name:'Leave shop',exact:true}).tap();
+     await cold.getByText(/^Ice cream · /).waitFor();
+     console.log('PASS: picnic order completes while the optional flavour mesh is still pending');
+   } finally{release();await cold.close();}
+ }
  // Dedicated 3D guide smoke check: actual connected route, one renderer, return.
  if(process.env.CRUISE_SMOKE==='1'){
    await page.goto('http://127.0.0.1:4173/LakelandRush/?safe=1',{waitUntil:'domcontentloaded'});
