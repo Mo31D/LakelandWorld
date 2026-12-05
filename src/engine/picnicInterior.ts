@@ -27,10 +27,11 @@ export async function createLakesidePicnicInterior(environment:THREE.Texture|nul
   };
   const heldScene=new THREE.Scene();heldScene.name='Picnic first-person item pass';
   heldScene.environment=environment;heldScene.environmentIntensity=.50;
+  let capture:{cube:THREE.CubeCamera;face:number;yaw:number}|undefined;
   let disposed=false;const iceCleanup:Array<()=>void>=[];
-  const dispose=()=>{if(disposed)return;disposed=true;for(const cleanup of iceCleanup)cleanup();disposeObjects(scene,borrowed);disposeObjects(heldScene,borrowed);};
+  const dispose=()=>{if(disposed)return;disposed=true;capture=undefined;for(const cleanup of iceCleanup)cleanup();disposeObjects(scene,borrowed);disposeObjects(heldScene,borrowed);};
   try{
-    const names=['Lakeside_Picnic_Fixtures.glb','Lakeside_Picnic_Interior_Ceiling_V.glb','Lakeside_Picnic_Sample_Stock.glb','Lakeside_Picnic_Vendor_Apron.glb'];
+    const names=['Lakeside_Picnic_Fixtures.glb','Lakeside_Picnic_Interior_Ceiling_V.glb','Lakeside_Picnic_J9_Stock.glb','Lakeside_Picnic_Vendor_Apron.glb'];
     const results=await Promise.allSettled(names.map(load));
     for(const result of results)if(result.status==='fulfilled')scene.add(result.value);
     if(signal.aborted||results.some(r=>r.status==='rejected'))throw Error('Picnic interior load cancelled or incomplete');
@@ -88,8 +89,6 @@ export async function createLakesidePicnicInterior(environment:THREE.Texture|nul
     }
     box(0,.024,PICNIC_FRONT_Z,PICNIC_DOOR_WIDTH,.048,.16,green);
     scene.add(createPicnicDoorstep());
-    const panorama=new THREE.WebGLCubeRenderTarget(256,{generateMipmaps:false});
-    iceCleanup.push(()=>panorama.dispose());
     const gripPosition=(camera:THREE.PerspectiveCamera,target:THREE.Vector3)=>{
       camera.updateMatrixWorld(true);
       return target.set(Math.min(.34,.28*camera.aspect+.026),-.36,-.78).applyMatrix4(camera.matrixWorld);
@@ -98,10 +97,38 @@ export async function createLakesidePicnicInterior(environment:THREE.Texture|nul
     const key=new THREE.DirectionalLight(0xfff1df,2.0);key.position.set(1,5,2);scene.add(key);
     const fill=new THREE.DirectionalLight(0xffe6cc,.72);fill.position.set(-2.8,3,-2);scene.add(fill);
     return {scene,available:picnicWalkable,dispose,
-    captureDoorView(renderer:THREE.WebGLRenderer,world:THREE.Scene,x:number,y:number,z:number,yaw:number){
+    prepareDoorView(x:number,y:number,z:number,yaw:number){
+      const panorama=new THREE.WebGLCubeRenderTarget(256,{generateMipmaps:false});
+      iceCleanup.push(()=>panorama.dispose());
       const cube=new THREE.CubeCamera(.12,2400,panorama);
-      cube.position.set(x,y,z);cube.update(renderer,world);
-      scene.background=panorama.texture;scene.backgroundRotation.y=-yaw;
+      // Match CubeCamera.update's WebGL face orientation without rendering all six at once.
+      cube.coordinateSystem=THREE.WebGLCoordinateSystem;cube.updateCoordinateSystem();
+      cube.position.set(x,y,z);cube.updateMatrixWorld(true);
+      capture={cube,face:0,yaw};
+    },
+    get doorViewPending(){return capture!==undefined;},
+    renderDoorFace(renderer:THREE.WebGLRenderer,world:THREE.Scene){
+      if(!capture||disposed)return;
+      const {cube,face,yaw}=capture;
+      const target=renderer.getRenderTarget(),oldFace=renderer.getActiveCubeFace(),mip=renderer.getActiveMipmapLevel();
+      const {shadowMap,xr}=renderer;
+      const auto=shadowMap.autoUpdate,needs=shadowMap.needsUpdate,xrEnabled=xr.enabled;
+      try{
+        // The world hasn't moved since entry; reuse its most recent outdoor shadow pass.
+        shadowMap.autoUpdate=false;shadowMap.needsUpdate=false;xr.enabled=false;
+        renderer.setRenderTarget(cube.renderTarget,face);
+        renderer.render(world,cube.children[face] as THREE.PerspectiveCamera);
+      }catch(error){
+        capture=undefined;console.warn('Lakeside Picnic doorway view',error);
+        return;
+      }finally{
+        renderer.setRenderTarget(target,oldFace,mip);
+        shadowMap.autoUpdate=auto;shadowMap.needsUpdate=needs;xr.enabled=xrEnabled;
+      }
+      if(face===5){
+        scene.background=cube.renderTarget.texture;scene.backgroundRotation.y=-yaw;
+        capture=undefined;
+      }else capture.face++;
     },setIceOrder(order:IceOrder){cone.setOrder(order,true);held.setOrder(order,true);},clearIceOrder(){cone.setOrder(DEFAULT_ICE);held.setOrder(DEFAULT_ICE);},get authoredFlavours(){return String(cone.root.userData.authoredFlavours??'');},
     holdIce(camera:THREE.PerspectiveCamera,fraction:number){
       grip.group.visible=fraction>0;held.root.visible=fraction>0;if(fraction<=0)return;

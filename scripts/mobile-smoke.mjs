@@ -118,6 +118,9 @@ try{
  console.log('RENDER_STATS',JSON.stringify(stats));
  // Check actual autonomous shop interaction and seat/backpack lifecycle.
  if(process.env.CRUISE_SMOKE==='1'){
+   const indoorRequests=[];
+   const trackIndoor=r=>{if(/lakeside-picnic-v4\/[^/]+\.glb$/.test(r.url()))indoorRequests.push(r.url().split('/').at(-1));};
+   page.on('request',trackIndoor);
    await page.goto('http://127.0.0.1:4173/LakelandRush/?safe=1&leisure-test=1',{waitUntil:'domcontentloaded'});
    await page.getByRole('button',{name:'Explore freely',exact:true}).click({timeout:150000});
    await page.getByRole('button',{name:'Open world map'}).click();
@@ -139,9 +142,14 @@ try{
    await enter.waitFor({timeout:60000});
    assert.equal((await enter.innerText()).trim(),'','door interaction is icon-only');
    assert.equal((await buy.innerText()).trim(),'','ice cream interaction is icon-only');
+   assert.deepEqual(indoorRequests,[],'no interior downloads before entering Lakeside Picnic');
    await page.keyboard.press('e');
    const leave=page.getByRole('button',{name:'Leave shop',exact:true});
    await leave.waitFor({timeout:60000});
+   assert.equal(indoorRequests.length,4);
+   assert.ok(indoorRequests.includes('Lakeside_Picnic_J9_Stock.glb'),'entry loads only the visible J9 stock mesh');
+   assert.ok(!indoorRequests.includes('Lakeside_Picnic_Sample_Stock.glb'));
+   page.off('request',trackIndoor);
    assert.equal(await page.getByRole('button',{name:'Cancel purchase',exact:true}).count(),0,'E enters without starting a purchase');
    // In the shallower customer room, walk towards the coolers and turn to the sweets shelf.
    await page.keyboard.down('w');try{await page.waitForTimeout(1750);}finally{await page.keyboard.up('w');}

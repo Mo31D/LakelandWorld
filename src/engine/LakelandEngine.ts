@@ -300,9 +300,10 @@ export class LakelandEngine {
   private inShop = false;
   private picnicRoom?: Awaited<ReturnType<typeof createLakesidePicnicInterior>>;
   private picnicLoading?: AbortController;
+  private picnicPainted=false;
   private shopKind:'black-sheep'|'lakeside-picnic'|null=null;
   private picnicCameraNear?:number;
-  private leaveShop(){if(this.picnicCameraNear!==undefined){this.camera.near=this.picnicCameraNear;this.camera.updateProjectionMatrix();this.picnicCameraNear=undefined;}this.picnicLoading?.abort();this.picnicLoading=undefined;this.shop?.dispose();this.shop=undefined;this.picnicRoom=undefined;this.shopKind=null;this.inShop=false;this.picnicView=null;if(import.meta.env.VITE_ENABLE_CRUISE_TEST==='1'&&this.renderer)delete this.renderer.domElement.dataset.picnicService;}
+  private leaveShop(){if(this.picnicCameraNear!==undefined){this.camera.near=this.picnicCameraNear;this.camera.updateProjectionMatrix();this.picnicCameraNear=undefined;}this.picnicLoading?.abort();this.picnicLoading=undefined;this.shop?.dispose();this.shop=undefined;this.picnicRoom=undefined;this.picnicPainted=false;this.shopKind=null;this.inShop=false;this.picnicView=null;if(import.meta.env.VITE_ENABLE_CRUISE_TEST==='1'&&this.renderer)delete this.renderer.domElement.dataset.picnicService;}
 
   private playerX = 0;
   private playerY = 1;
@@ -826,7 +827,7 @@ export class LakelandEngine {
   }
 
   private adaptGraphics(rawDt:number){
-    if(this.isSoftwareGl||this.safeGraphics||this.settings.graphics!=='auto'||this.gameState!=='playing'||document.hidden||this.businessPanel||this.guide||this.inShop){this.qualityTime=0;this.qualityFrames=0;this.goodQualityWindows=0;return;}
+    if(this.isSoftwareGl||this.safeGraphics||this.settings.graphics!=='auto'||this.gameState!=='playing'||document.hidden||this.businessPanel||this.guide||this.inShop||this.picnicLoading){this.qualityTime=0;this.qualityFrames=0;this.goodQualityWindows=0;return;}
     this.qualityTime+=Math.min(rawDt,.5);this.qualityFrames++;
     if(this.qualityTime<6)return;
     const fps=this.qualityFrames/this.qualityTime;this.qualityTime=0;this.qualityFrames=0;
@@ -1273,11 +1274,8 @@ export class LakelandEngine {
       if(exterior){
         const {frame,base}=exterior;
         const point=frame.at(frame.width/2,-.45);
-        const visible=this.runner.root.visible;
-        this.runner.root.visible=false;
-        try{room.captureDoorView(this.renderer,this.scene,point.x,base+1.64,point.z,frame.yaw);}
+        try{room.prepareDoorView(point.x,base+1.64,point.z,frame.yaw);}
         catch(error){room.dispose();throw error;}
-        finally{this.runner.root.visible=visible;}
       }
       this.shop=room;this.picnicRoom=room;this.shopKind='lakeside-picnic';this.inShop=true;this.picnicCameraNear=this.camera.near;this.camera.near=PICNIC_NEAR_CLIP;this.camera.updateProjectionMatrix();this.updateTextureQuality(room.scene);
       if(buying||this.iceRemaining>0)room.setIceOrder(this.iceOrder);
@@ -1826,6 +1824,12 @@ export class LakelandEngine {
     if(this.inShop&&this.shop){
       if(!this.renderer.getContext().isContextLost()){this.renderer.render(this.shop.scene,this.camera);this.picnicRoom?.renderHeld(this.renderer,this.camera);}
       if(now-this.lastRenderAudit>=1000){this.lastRenderAudit=now;const {render,memory}=this.renderer.info;this.renderer.domElement.dataset.renderStats=JSON.stringify({calls:render.calls,triangles:render.triangles,textures:memory.textures,geometries:memory.geometries,chunks:this.loadedChunks.size,interior:this.shopKind});}
+      const room=this.picnicRoom;
+      if(room?.doorViewPending&&this.picnicPainted&&!this.renderer.getContext().isContextLost()){
+        const visible=this.runner.root.visible;this.runner.root.visible=false;
+        try{room.renderDoorFace(this.renderer,this.scene);}finally{this.runner.root.visible=visible;}
+      }
+      this.picnicPainted=!!room;
       this.scheduleNextFrame();return;
     }
     for(const b of this.rowBoats)if(b!==this.occupiedBoat&&b!==this.parasail?.boat)animateBoat(b,this.elapsedTime,dt,false);

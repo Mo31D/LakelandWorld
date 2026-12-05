@@ -5,6 +5,58 @@ import {createHash} from 'node:crypto';
 const prefix='LakelandRush/public/interiors/lakeside-picnic/';
 const target='assets/lakeside-picnic-v4/';
 const names=['Lakeside_Picnic_Fixtures.glb','Lakeside_Picnic_Interior_Ceiling_V.glb','Lakeside_Picnic_Sample_Stock.glb','Lakeside_Picnic_Vendor_Apron.glb','Lakeside_Picnic_Slots.json','interior-bundle.json','product-assignments.json'];
+const sourceStock='Lakeside_Picnic_Sample_Stock.glb';
+const freezerStock='Lakeside_Picnic_J9_Stock.glb';
+
+// The other proxy stock is already replaced by procedural shelf displays.
+// Emit the original freezer meshes byte-for-byte, without the hidden models.
+export function isolateJ9Stock(glb){
+  const jsonEnd=20+glb.readUInt32LE(12);
+  if(glb.readUInt32LE(16)!==0x4e4f534a||glb.readUInt32LE(jsonEnd+4)!==0x004e4942)throw Error('Expected embedded J9 GLB');
+  const source=JSON.parse(glb.toString('utf8',20,jsonEnd));
+  const bin=glb.subarray(jsonEnd+8);
+  if(source.extensionsUsed?.length||source.images?.length||source.buffers.length!==1||source.buffers[0].uri)throw Error('Unexpected J9 stock format');
+  const doc={asset:source.asset,scene:0,scenes:[{nodes:[]}],nodes:[],materials:[],meshes:[],accessors:[],bufferViews:[],buffers:[]};
+  const indices=new Map(),parts=[];
+  let offset=0;
+  const copy=(kind,idx,transform=x=>x)=>{
+    const key=kind+':'+idx;
+    if(indices.has(key))return indices.get(key);
+    const value=source[kind]?.[idx];
+    if(!value)throw Error('Missing J9 '+key);
+    const result=transform(value),i=doc[kind].push(result)-1;
+    indices.set(key,i);return i;
+  };
+  const accessor=idx=>copy('accessors',idx,a=>{
+    if(a.sparse)throw Error('Unexpected sparse J9 accessor');
+    return {...a,bufferView:copy('bufferViews',a.bufferView,v=>{
+      const start=v.byteOffset??0;
+      if(v.buffer!==0||start+v.byteLength>bin.length)throw Error('Invalid J9 buffer view');
+      const dst=offset;
+      parts.push(bin.subarray(start,start+v.byteLength),Buffer.alloc((4-v.byteLength%4)%4));
+      offset+=(v.byteLength+3)&~3;
+      return {...v,byteOffset:dst};
+    })};
+  });
+  const roots=source.scenes[source.scene??0].nodes.filter(i=>source.nodes[i].name?.startsWith('j9-stock__'));
+  if(roots.length!==10)throw Error('Expected nine J9 trays and one surround');
+  doc.scenes[0].nodes=roots.map(i=>copy('nodes',i,n=>{
+    if(n.children?.length||n.skin!==undefined||n.extensions)throw Error('Unexpected J9 node hierarchy');
+    return {...n,mesh:copy('meshes',n.mesh,m=>({...m,primitives:m.primitives.map(p=>{
+      if(p.extensions||p.targets)throw Error('Unexpected J9 primitive');
+      return {...p,indices:accessor(p.indices),material:copy('materials',p.material),
+        attributes:Object.fromEntries(Object.entries(p.attributes).map(([k,v])=>[k,accessor(v)]))};
+    })}))};
+  }));
+  doc.buffers=[{byteLength:offset}];
+  const json=Buffer.from(JSON.stringify(doc)),padding=Buffer.alloc((4-json.length%4)%4,0x20);
+  const header=Buffer.alloc(20),binHeader=Buffer.alloc(8);
+  header.writeUInt32LE(0x46546c67,0);header.writeUInt32LE(2,4);
+  header.writeUInt32LE(28+json.length+padding.length+offset,8);
+  header.writeUInt32LE(json.length+padding.length,12);header.writeUInt32LE(0x4e4f534a,16);
+  binHeader.writeUInt32LE(offset,0);binHeader.writeUInt32LE(0x004e4942,4);
+  return Buffer.concat([header,json,padding,binHeader,...parts]);
+}
 export function picnicAssets(){
   const zip=readFileSync(new URL('../Lakeside_Picnic_J9_Runtime_Assets.zip',import.meta.url));
   let end=zip.length-22;
@@ -28,6 +80,11 @@ export function picnicAssets(){
     const bytes=files.get(target+name);
     if(bytes.readUInt32LE(0)!==0x46546c67||bytes.readUInt32LE(4)!==2||bytes.readUInt32LE(8)!==bytes.length)throw Error('Invalid GLB: '+name);
   }
+  files.set(target+freezerStock,isolateJ9Stock(files.get(target+sourceStock)));
+  files.delete(target+sourceStock);
+  const manifestPath=target+'interior-bundle.json';
+  const manifest=JSON.parse(files.get(manifestPath).toString('utf8'));
+  files.set(manifestPath,Buffer.from(JSON.stringify({...manifest,sampleStock:freezerStock})));
   return files;
 }
 
